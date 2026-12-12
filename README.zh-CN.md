@@ -68,6 +68,16 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m civenthra.library search "太阳轨道"
 ```
 
+### 跨学科图谱与离线引用问答
+
+建好索引后，可以查看主题关联并提取带出处的原文。可选用本机模型选句。
+[查看证据、运行条件及规模测试](docs/BULK.md#evidence-and-topic-graph--引用问答与跨学科图谱)
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.library graph --limit 10
+.\.venv\Scripts\python.exe -m civenthra.library ask "月相周期是什么"
+```
+
 ### 2. 查看来源并采集一小批书目
 
 在项目文件夹内运行：

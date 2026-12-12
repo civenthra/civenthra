@@ -11,6 +11,74 @@ Python，Windows 可替换成 `.\.venv\Scripts\python.exe`。默认私有目录
 加入同一个 `--workspace D:/my-library`。开始前确定目录，回执绑定本机绝对路径。
 不要提交工作目录、复核文件或密钥，也不要让其他人向工作目录写入文件。
 
+## Evidence and topic graph / 引用问答与跨学科图谱
+
+Run after `library sync` with the same workspace. Existing 0.5.0 chapter
+indexes are compatible. Use Python 3.11+ with SQLite 3.35+, FTS5 and JSON1.
+Start with the local item number printed by list. Replace example item 1 and
+the sample question with a book and topic in your own library.
+
+完成章节索引后使用相同的工作目录。可继续使用 0.5.0 的索引。把示例书号 1
+和问题替换为本机书库实际内容。命令输出为 JSON，可供本地工具读取。
+
+```sh
+python -m civenthra.library list
+python -m civenthra.library graph --limit 20
+python -m civenthra.library graph --item 1 --limit 10
+python -m civenthra.library ask "What is a lunar cycle?"
+python -m civenthra.library ask "月相周期是什么" --item 1 --language zh-CN
+```
+
+**Graph** returns pairs of catalog discovery labels and the number of indexed
+item IDs shared by each pair. An example book with its source and hash witnesses
+each edge. With an item number, edges connect books sharing labels. For global
+pairs only the first 16 distinct labels per book in lexical order are used.
+For related books this limit applies to the focus book. The output limit is 100.
+A book with just one label contributes no global pair. Multiple editions may
+count separately. Associations describe how items were found, without asserting
+factual agreement or causation.
+
+全局图谱列出共同命中同一书目的检索主题及数量，并给出示例书目。
+指定书号后返回共享主题的相关书籍。每本书按字典序最多取 16 个标签，
+单书模式仅限制中心书。不同版本可能分别计数。仅有一个主题时，全局图谱
+可能没有关联。关联来自采集记录，不能证明书中观点或因果关系。
+
+**Ask** returns up to three numbered excerpts from indexed original-language
+text, including OCR output. It checks the source files against their receipts.
+The default is keyword retrieval without a model. Use words from the source
+language. The language option changes notices, not the wording of a quotation.
+Use search to include machine-translated drafts. A match can be irrelevant.
+Verify relevance, context and OCR against the edition cited.
+
+问答默认直接摘录匹配的原文，最多三段，包含出处、章节、原始文件哈希和主题。
+答复前会重新校验相应源文件。请用原文语言提问，译稿可用 search 检索。
+摘录来自索引中的文本，可能含 OCR 错误。核对原件和上下文后再引用。
+这个命令独立于旧版问答网页，不会自动改动其书库。
+
+```sh
+python -m civenthra.library ask "lunar cycle" --model local-model --port 8080 --limit 5
+```
+
+Optional model mode sends the question and up to ten short original excerpts
+to a trusted llama.cpp service on 127.0.0.1. The model may select exact
+quotes only. Results with invented text or invalid source IDs are rejected.
+The model alias must match your server. No remote fallback. The safety review
+gate still applies. Admission does not constitute professional review.
+
+可选本机模型仅负责从最多十条候选片段中选句。程序逐条比对引文和来源编号，
+拒绝无法对应的结果。服务须由使用者在本机启动，不向外部模型回退。
+普通入库不具备专业审核资格。无证据或触发安全限制时不提供操作建议。
+
+**Reproduce the scale check** from a source checkout with
+`python scripts/benchmark_library.py --books 100000`. It creates 100,000
+synthetic book records with three very short sections and two topic labels
+each in a temporary SQLite database. It checks exact book and section matches
+and the topic edge weight. This measures index operations only. It excludes
+network, full books, OCR, file verification and model inference.
+
+规模测试使用临时数据库和合成短章节，核验十万条书目、三十万段及主题共现。
+完整著作的实际容量、耗时和模型表现需要独立测量。
+
 ## Offline library / 从入库到离线检索
 
 Use Python 3.11+ with SQLite FTS5. Run after **admit** in step 4.

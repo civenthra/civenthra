@@ -111,6 +111,9 @@ credentials*.json
 /tests/**
 !/tests/test_bulk.py
 !/tests/test_library.py
+!/tests/test_library_graph.py
+!/tests/test_library_qa.py
+!/scripts/benchmark_library.py
 !/tests/test_extract.py
 !/tests/test_translate.py
 !/tests/test_review.py

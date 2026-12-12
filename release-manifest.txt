@@ -98,6 +98,11 @@ tests/test_archive_audit.py
 tests/test_backend_identity.py
 tests/test_bulk.py
 tests/test_library.py
+tests/test_library_graph.py
+tests/test_library_qa.py
+civenthra/library_graph.py
+civenthra/library_qa.py
+scripts/benchmark_library.py
 tests/test_extract.py
 tests/test_translate.py
 civenthra/library.py
