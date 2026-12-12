@@ -40,6 +40,20 @@ needing to activate PowerShell scripts. On macOS/Linux, create the environment
 with `python3 -m venv .venv` and replace `.\.venv\Scripts\python.exe` below with
 `.venv/bin/python`.
 
+### Batch collection with Internet Archive and OpenAlex
+
+The [bulk guide](docs/BULK.md) covers paged discovery across 803 STEM topics,
+deduplication, file resolution, reviewed batch downloads, verification and resume.
+Try a single small metadata page first.
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.bulk harvest --source ia --query mathematics --page-size 3
+.\.venv\Scripts\python.exe -m civenthra.bulk status
+```
+
+The offline scale test processes 100,000 unique synthetic records. Actual file
+availability, quotas and individual review determine how many books you can obtain.
+
 ### 2. List sources and collect a small catalog sample
 
 Run these commands from the project folder:
@@ -65,7 +79,7 @@ catalog synchronization refuses to overwrite previous evidence.
 | DOAB | Book/chapter metadata and links |
 | OpenEdition Books | Metadata from the `books` set, including chapters |
 | NCBI Bookshelf | `nbk_meta` metadata; full text is available only for a subset |
-| Internet Archive | First search-page metadata snapshot; each result still needs access review |
+| Internet Archive | First snapshot via collect, paged discovery via bulk |
 | English Wikisource | Official dump-file checksum manifest |
 | Chinese Wikisource | Official dump-file checksum manifest |
 

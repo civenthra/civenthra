@@ -5,6 +5,17 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
+### Added
+
+- Resumable SQLite collection across 803 STEM topic pairs, Internet Archive
+  text discovery and OpenAlex open book PDF locations.
+- Review selections, verified batch downloads, local library admission and
+  offline integrity checks. The retrieval service remains separate.
+- Offline regression coverage for 100,000 synthetic catalog records. No
+  third-party files, account configuration or service quotas are included.
+
 ## [0.2.0] - 2026-11-15
 
 ### Added
