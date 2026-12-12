@@ -161,16 +161,20 @@ def _oa_record(row: dict) -> dict | None:
     record = dict(uid=uid, title=title, author="; ".join(authors),
                   year=_text(row.get("publication_year")), doi=_doi(row.get("doi")),
                   landing_url=f"https://openalex.org/{uid}", license="", download_url="")
+    options = {}
     for location in [row.get("best_oa_location"), *(row.get("locations") or [])]:
-        if (not isinstance(location, dict) or location.get("is_oa") is not True
-                or _blocked(location)):
+        if not isinstance(location, dict) or location.get("is_oa") is not True or _blocked(location):
             continue
         url = _public_url(location.get("pdf_url"))
-        if url:
-            record.update(download_url=url, license=_text(location.get("license")),
-                          landing_url=_public_url(location.get("landing_page_url"))
-                          or record["landing_url"])
-            break
+        if url and url not in options:
+            options[url] = dict(download_url=url, license=_text(location.get("license")),
+                                landing_url=_public_url(location.get("landing_page_url"))
+                                or record["landing_url"])
+    if options:
+        first, *alternatives = options.values()
+        record.update(first)
+        if alternatives:
+            record["alternatives"] = alternatives
     return record
 
 

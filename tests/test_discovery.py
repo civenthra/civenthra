@@ -155,3 +155,12 @@ def test_incomplete_page_and_stuck_cursor(feed):
     feed.payload = {"results": [], "meta": {"next_cursor": "unchanged"}}
     with pytest.raises(CollectionError):
         d.page("openalex", "test", "unchanged", 10, "all")
+
+
+def test_distinct_oa_locations_keep_their_own_licenses(work):
+    work["locations"] += [dict(work["locations"][0]),
+                          {"is_oa": True, "pdf_url": "https://press.example/other.pdf", "license": "cc0"}]
+    record = d._oa_record(work)
+    assert record["license"] == "cc-by"
+    assert len(record["alternatives"]) == 1
+    assert record["alternatives"][0]["license"] == "cc0"

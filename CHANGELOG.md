@@ -5,6 +5,14 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
+### Added
+
+- Offline browser review, bilingual filters and selected JSONL exports.
+- Alternate open locations and bounded fallback for reviewed DOI matches.
+- Local text and PDF quality hints, disk reservation, progress estimates and adaptive delays.
+
 ## [0.3.1] - 2026-12-12
 
 ### Fixed

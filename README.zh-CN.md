@@ -46,6 +46,18 @@ python -m venv .venv
 
 十万条规模通过合成书目离线测试。实际能取得的正文数量取决于来源开放情况、配额和逐项复核。
 
+**离线复核工作台**支持搜索、备选来源比对、质量提示和批量勾选。
+接着上面的 IA 示例，先解析文件，再生成复核页。
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.bulk resolve --limit 3
+.\.venv\Scripts\python.exe -m civenthra.bulk export --state ready --alternatives --limit 100 --output staging/ready.jsonl
+.\.venv\Scripts\python.exe -m civenthra.bulk review staging/ready.jsonl --output staging/ready-review.html
+```
+
+双击打开本机的 `staging/ready-review.html`。清单含私人数据，请勿分享。
+勾选导出后按[批量指南](docs/BULK.md)完成复核确认。若无可用文件，请换主题再试。
+
 ### 2. 查看来源并采集一小批书目
 
 在项目文件夹内运行：

@@ -102,7 +102,9 @@ def test_full_flow_selection_integrity_and_retry(cli, monkeypatch, tmp_path):
     assert cli("fetch")["succeeded"] == 0
     assert len(urls) == 1
     exported = tmp_path / "downloaded.jsonl"
-    cli("export", "--state", "downloaded", "--output", exported)
+    cli("export", "--state", "downloaded", "--quality", "--output", exported)
+    assert "short_text" in json.loads(exported.read_text())["quality"]["flags"]
+    assert cli("review", exported, "--output", tmp_path / "review.html")["rows"] == 1
     assert cli("verify")["checked"] == 1
     assert cli("admit", exported, "--confirm-reviewed")["states"]["admitted"] == 1
     Path(json.loads(exported.read_text(encoding="utf-8"))["path"]).write_bytes(b"modified")
@@ -178,3 +180,60 @@ def test_verify_missing_workspace_never_creates_empty_db(tmp_path):
     with pytest.raises(SystemExit):
         bulk.main(["--workspace", str(tmp_path / "missing"), "verify"])
     assert not (tmp_path / "missing").exists()
+
+def test_switch_only_to_known_pdf_reopens_review(cli, monkeypatch, tmp_path):
+    location = {"download_url": "https://other.example/file.pdf", "license": "cc-by",
+                "landing_url": "https://other.example/file"}
+    first = dict(sample(1, "openalex"), alternatives=[location])
+    monkeypatch.setattr(discovery, "page", lambda *a: ([first], None))
+    cli("harvest", "--source", "openalex", "--query", "test")
+    file = tmp_path / "select.jsonl"
+    cli("export", "--alternatives", "--output", file)
+    entry = json.loads(file.read_text())
+    assert entry["alternatives"][0]["download_url"] == location["download_url"]
+    with pytest.raises(SystemExit):
+        cli("switch", "1", "--url", "https://unlisted.example/file.pdf")
+    cli("switch", "1", "--url", location["download_url"])
+    with pytest.raises(SystemExit):
+        cli("approve", file, "--confirm-reviewed", "--basis", "open-license",
+            "--reviewer", "tester", "--territory", "US", "--allow-host", "books.example")
+    assert cli("fetch")["succeeded"] == 0
+    assert cli("status")["states"] == {"ready": 1}
+
+
+def test_fallback_limits_and_storage_guard(cli, monkeypatch, tmp_path):
+    items = [dict(sample(i, "openalex"), doi="10.1000/test" if i != 2 else "") for i in range(1, 5)]
+    monkeypatch.setattr(discovery, "page", lambda *a: (items, None))
+    cli("harvest", "--source", "openalex", "--query", "test")
+    export = tmp_path / "books.jsonl"
+    cli("export", "--output", export)
+    cli("approve", export, "--confirm-reviewed", "--basis", "open-license",
+        "--reviewer", "tester", "--territory", "US", "--allow-host", "books.example")
+    calls = []
+    def fake(record, review, root, max_bytes):
+        calls.append(record["uid"])
+        if record["uid"] == "1":
+            raise CollectionError("unavailable")
+        return dict(sha256="mock", path="mock")
+    monkeypatch.setattr(transfer, "fetch", fake)
+    with pytest.raises(SystemExit):
+        cli("fetch", "--reserve-mib", 2147483647)
+    assert not calls
+    assert cli("fetch", "--fallback", "--limit", 2, code=1)["succeeded"] == 1
+    assert calls == ["1", "3"]
+    assert cli("fetch", "--fallback")["succeeded"] == 1
+    assert calls == ["1", "3", "2"]
+
+
+def test_pacing_recovers_after_service_failures(monkeypatch):
+    waits = []
+    def page(source):
+        if not waits:
+            raise discovery.TransientError("rate limited", 7)
+        return source
+    monkeypatch.setattr(bulk, "_delays", {})
+    monkeypatch.setattr(bulk.time, "sleep", waits.append)
+    monkeypatch.setattr(discovery, "page", page)
+    assert bulk.request(page, "ia") == "ia"
+    assert bulk.request(page, "openalex") == "openalex"
+    assert waits == [7, 4, 3, 2]

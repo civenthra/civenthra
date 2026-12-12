@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import sqlite3
 import sys
 import time
@@ -11,8 +12,10 @@ import unicodedata
 from contextlib import ExitStack, closing
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from . import discovery, transfer
+from . import discovery, quality, transfer
+from .review import write_review
 from .collect import CollectionError, DEFAULT_MAX_BYTES
 from .sources import RIGHTS_BASES
 
@@ -30,6 +33,13 @@ CREATE TABLE IF NOT EXISTS items (
  id INTEGER PRIMARY KEY, source TEXT, uid TEXT, record TEXT NOT NULL,
  edition TEXT NOT NULL, state TEXT NOT NULL, review TEXT, error TEXT,
  sha256 TEXT, path TEXT, UNIQUE(source,uid)
+);
+CREATE TABLE IF NOT EXISTS locations (
+ item INTEGER, url TEXT, details TEXT NOT NULL, PRIMARY KEY(item,url)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS switches (
+ item INTEGER, previous_record TEXT, previous_review TEXT, previous_error TEXT,
+ changed TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS hits (
  job INTEGER, item INTEGER, PRIMARY KEY(job,item)
@@ -70,6 +80,7 @@ def save_page(db, job, records, cursor):
     with db:
         for raw in records:
             record = dict(raw, source=job["source"])
+            options = record.pop("alternatives", [])
             if record["download_url"]:
                 state = "ready"
             else:
@@ -83,23 +94,41 @@ def save_page(db, job, records, cursor):
             if item is None:
                 item = db.execute("SELECT id FROM items WHERE source=? AND uid=?",
                                   (job["source"], record["uid"])).fetchone()
+            if record["source"] == "openalex" and record["download_url"]:
+                options.insert(0, {k: record[k] for k in ("download_url", "landing_url", "license")})
+                for option in options:
+                    db.execute("INSERT OR IGNORE INTO locations VALUES(?,?,?)",
+                               (item[0], option["download_url"], encode(option)))
             db.execute("INSERT OR IGNORE INTO hits VALUES(?,?)", (job["id"], item[0]))
         db.execute("DELETE FROM job_errors WHERE job=?", (job["id"],))
         db.execute("UPDATE jobs SET pages=pages+1,cursor=? WHERE id=?",
                    (cursor, job["id"]))
 
 
+_delays = {}
+
+
 def request(func, *args, **kwargs):
+    # Separate congestion signals by service without raising the request rate.
+    if func is discovery.page:
+        host = args[0]
+    elif func is discovery.resolve_ia:
+        host = "ia"
+    else:
+        host = urlsplit(args[0]["download_url"]).hostname
     for attempt in range(3):
         try:
-            return func(*args, **kwargs)
+            result = func(*args, **kwargs)
+            _delays[host] = max(2, _delays.get(host, 2) - 1)
+            return result
         except discovery.TransientError as exc:
+            _delays[host] = min(30, 2 * _delays.get(host, 2))
             delay = max(4 * 2**attempt, getattr(exc, "retry_after", 0) or 0)
             if attempt == 2 or delay > 120:
                 raise
             time.sleep(delay)
         finally:
-            time.sleep(2)
+            time.sleep(_delays.get(host, 2))
 
 
 def harvest(db, args):
@@ -165,12 +194,73 @@ def rows(db, state, limit):
             limit -= 1
 
 
+def alternate_records(db, row):
+    record = json.loads(row["record"])
+    for (details,) in db.execute("SELECT details FROM locations WHERE item=? AND url<>? ORDER BY url",
+                                 (row["id"], record["download_url"])):
+        yield dict(record, **json.loads(details))
+    for (data,) in db.execute("""SELECT record FROM items WHERE edition=? AND id<>?
+                                AND state IN ('ready','approved','failed') ORDER BY id LIMIT 20""",
+                              (row["edition"], row["id"])):
+        yield json.loads(data)
+
+
+def switch_location(db, args):
+    with db:
+        row = db.execute("SELECT * FROM items WHERE source='openalex' AND uid=?", (args.uid,)).fetchone()
+        if row is None or row["state"] not in ("ready", "failed"):
+            raise CollectionError("choose a ready or failed OpenAlex record")
+        selected = db.execute("SELECT details FROM locations WHERE item=? AND url=?",
+                              (row["id"], args.url)).fetchone()
+        previous = json.loads(row["record"])
+        if not selected or args.url == previous["download_url"]:
+            raise CollectionError("choose a different discovered location for the same work")
+        old = {k: previous[k] for k in ("download_url", "landing_url", "license")}
+        db.execute("INSERT OR IGNORE INTO locations VALUES(?,?,?)",
+                   (row["id"], old["download_url"], encode(old)))
+        db.execute("INSERT INTO switches(item,previous_record,previous_review,previous_error) VALUES(?,?,?,?)",
+                   (row["id"], row["record"], row["review"], row["error"]))
+        previous.update(json.loads(selected[0]))
+        db.execute("UPDATE items SET state='ready',record=?,review=NULL,error=NULL WHERE id=?",
+                   (encode(previous), row["id"]))
+    return {"needs_review": args.uid}
+
+
+def delivery_queue(db, state, limit, fallback):
+    if not fallback:
+        yield from rows(db, state, limit)
+        return
+    # On failure prefer the next individually approved record with the exact DOI.
+    # Recheck state because a prefetched row may already have been processed.
+    for candidate in rows(db, state, 2**31 - 1):
+        row = db.execute("SELECT * FROM items WHERE id=? AND state=?",
+                         (candidate["id"], state)).fetchone()
+        while row is not None and limit:
+            key = row["edition"]
+            if key.startswith("doi:") and db.execute(
+                    "SELECT 1 FROM items WHERE edition=? AND state IN ('downloaded','admitted')",
+                    (key,)).fetchone():
+                break
+            yield row
+            limit -= 1
+            if not key.startswith("doi:") or not db.execute(
+                    "SELECT 1 FROM items WHERE id=? AND state='failed'", (row["id"],)).fetchone():
+                break
+            row = db.execute("SELECT * FROM items WHERE edition=? AND state='approved' ORDER BY id LIMIT 1",
+                             (key,)).fetchone()
+        if not limit:
+            break
+
+
 def process(db, args):
     resolving = args.command == "resolve"
     initial = "pending" if resolving else "approved"
     failed_state = "unresolved" if resolving else "failed"
     succeeded = failed = 0
-    for row in rows(db, failed_state if args.retry else initial, args.limit):
+    state = failed_state if args.retry else initial
+    total = min(args.limit, db.execute("SELECT count(*) FROM items WHERE state=?", (state,)).fetchone()[0])
+    started = time.monotonic()
+    for row in delivery_queue(db, state, args.limit, not resolving and args.fallback):
         record = json.loads(row["record"])
         try:
             if resolving:
@@ -179,6 +269,8 @@ def process(db, args):
                     db.execute("UPDATE items SET state='ready',record=?,error=NULL WHERE id=?",
                                (encode(record), row["id"]))
             else:
+                if shutil.disk_usage(args.workspace).free < args.max_bytes + args.reserve_mib * 1024**2:
+                    raise OSError("insufficient free space for the file cap and reserve; queue preserved")
                 receipt = request(transfer.fetch, record, json.loads(row["review"]),
                                   args.workspace / "quarantine",
                                   max_bytes=args.max_bytes)
@@ -199,8 +291,10 @@ def process(db, args):
             failed += 1
             if failed <= 5:
                 print(f"{row['source']}/{row['uid']}: {exc}", file=sys.stderr)
-        if (succeeded + failed) % 100 == 0:
-            print(f"completed: {succeeded}, failed: {failed}", file=sys.stderr, flush=True)
+        done = succeeded + failed
+        if done == 1 or done % 10 == 0 or done == total:
+            eta = round((time.monotonic() - started) * max(0, total - done) / done)
+            print(f"completed={succeeded} failed={failed} eta_seconds={eta}", file=sys.stderr, flush=True)
     return {"succeeded": succeeded, "failed_this_run": failed}
 
 
@@ -237,6 +331,10 @@ def export(db, args):
             obj = {"record": json.loads(row["record"]), "topics": [dict(t) for t in topics],
                    "state": row["state"], "error": row["error"], "sha256": row["sha256"],
                    "path": path}
+            if args.alternatives:
+                obj["alternatives"] = list(alternate_records(db, row))
+            if args.quality and path:
+                obj["quality"] = quality.inspect_file(Path(path), obj["record"])
             stream.write(encode(obj) + "\n")
             count += 1
     return {"exported": count, "last_id": last, "failed_this_run": failed}
@@ -334,11 +432,15 @@ def main(argv=None):
         p.add_argument("--limit", type=positive, default=10)
         p.add_argument("--retry", action="store_true", help="only retry prior failures")
         if name == "fetch":
+            p.add_argument("--reserve-mib", type=positive, default=256, help="retain free space after each file")
+            p.add_argument("--fallback", action="store_true", help="prefer approved copies with the same DOI on failure")
             p.add_argument("--max-bytes", type=positive, default=DEFAULT_MAX_BYTES)
     p = sub.add_parser("export", help="write a new local JSONL selection")
     p.add_argument("--state", default="ready", choices=("ready", "pending", "no_pdf", "unresolved",
                                                        "approved", "failed", "downloaded", "admitted", "all"))
     p.add_argument("--output", required=True, type=Path)
+    p.add_argument("--quality", action="store_true", help="sample verified files for text and format warnings")
+    p.add_argument("--alternatives", action="store_true", help="include alternate locations and edition matches")
     p.add_argument("--after-id", type=positive, default=0, help="resume after last_id from a previous export")
     p.add_argument("--unique", action="store_true", help="one candidate per edition group")
     p.add_argument("--limit", type=positive, default=100000)
@@ -353,11 +455,25 @@ def main(argv=None):
             p.add_argument("--basis", choices=sorted(RIGHTS_BASES), required=True)
             p.add_argument("--reviewer", required=True)
             p.add_argument("--allow-host", action="append", default=[], help="exact PDF host, repeatable")
+    p = sub.add_parser("review", help="create a private offline browser review desk from an export")
+    p.add_argument("selection", type=Path)
+    p.add_argument("--output", required=True, type=Path)
+    p.add_argument("--lang", choices=("zh-CN", "en"), default="zh-CN")
+    p = sub.add_parser("switch", help="choose another discovered OpenAlex location for a fresh review")
+    p.add_argument("uid")
+    p.add_argument("--url", required=True, help="alternate URL from this work's export")
     sub.add_parser("verify", help="recheck local downloads and receipts without network")
     sub.add_parser("status", help="report counts without network")
     args = parser.parse_args(argv)
-    commands = {"harvest": harvest, "resolve": process, "fetch": process, "approve": reviewed,
+    commands = {"switch": switch_location, "harvest": harvest, "resolve": process, "fetch": process, "approve": reviewed,
                 "admit": reviewed, "verify": verify, "export": export}
+    if args.command == "review":
+        try:
+            count = write_review(args.selection, args.output, lang=args.lang)
+            print(encode({"rows": count, "output": str(args.output)}))
+            return 0
+        except (CollectionError, OSError, ValueError) as exc:
+            parser.exit(2, f"review stopped: {exc}\\n")
     if args.command != "harvest" and not (args.workspace / "catalog.sqlite3").is_file():
         parser.error("no catalog here; check --workspace or run harvest first")
     if args.command == "harvest" and args.page_size > 100:
@@ -372,7 +488,7 @@ def main(argv=None):
                     args.workspace / "writer.sqlite3", timeout=0)))
                 lock.execute("BEGIN IMMEDIATE")
             result = commands[args.command](db, args) if args.command != "status" else {}
-            print(encode({**status(db), **result}))
+            print(encode({**status(db), "free_mib": shutil.disk_usage(args.workspace).free // 1024**2, **result}))
             return 1 if result.get("failed_this_run") or result.get("checked") == 0 else 0
     except (CollectionError, OSError, ValueError, sqlite3.Error) as exc:
         parser.exit(2, f"bulk operation stopped: {exc}\n")
