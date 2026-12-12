@@ -76,6 +76,16 @@ for local PDF extraction, optional OCR, chapter translation and cited keyword se
 .\.venv\Scripts\python.exe -m civenthra.library search "solar orbit"
 ```
 
+### Explore topics and ask for evidence
+
+After indexing, [inspect shared topics or retrieve original quotations](docs/BULK.md#evidence-and-topic-graph--引用问答与跨学科图谱).
+A local llama.cpp model can optionally select exact quotes.
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.library graph --limit 10
+.\.venv\Scripts\python.exe -m civenthra.library ask "What is a lunar cycle?"
+```
+
 ### 2. List sources and collect a small catalog sample
 
 Run these commands from the project folder:

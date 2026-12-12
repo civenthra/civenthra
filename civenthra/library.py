@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import sys
 from contextlib import ExitStack, closing
 from pathlib import Path
 
-from . import bulk, extract, transfer, translate
+from . import bulk, extract, library_graph, library_qa, transfer, translate
 from .collect import CollectionError
 from .textutil import tokenize
 
@@ -42,7 +43,7 @@ def sync(db, args):
     method = f"{args.engine}/{args.ocr}/{args.language}"
     if args.rebuild and not args.item:
         raise CollectionError("rebuild requires --item and replaces its derived translations")
-    queue = db.execute("""SELECT i.* FROM items i LEFT JOIN books_indexed b ON i.id=b.item
+    queue = db.execute("""SELECT i.id FROM items i LEFT JOIN books_indexed b ON i.id=b.item
                           LEFT JOIN import_errors e ON i.id=e.item
                           WHERE i.state='admitted' AND (? IS NULL OR i.id=?)
                           AND (b.item IS NULL OR b.digest<>i.sha256 OR ?)
@@ -52,8 +53,8 @@ def sync(db, args):
             "SELECT 1 FROM items WHERE id=? AND state='admitted'", (args.item,)).fetchone():
         raise CollectionError("not an admitted item")
     completed = errors = 0
-    for row in queue:
-        item = row["id"]
+    for (item,) in queue:
+        row = db.execute("SELECT * FROM items WHERE id=?", (item,)).fetchone()
         try:
             path = transfer.verified_path(row, args.workspace)
             with db:
@@ -106,29 +107,58 @@ def translate_book(db, args):
 
 def citation(row):
     record = json.loads(row["record"])
-    return {"item": row["item"], "title": record["title"], "source": record["source"],
+    return {"item": row["item"], "author": record.get("author", ""), "title": record["title"], "source": record["source"],
             "uid": record["uid"], "url": record["landing_url"], "sha256": row["digest"],
             "section": row["seq"], "heading": row["heading"],
             "kind": "machine_translation" if row["target"] else "original",
             "target": row["target"], "model": row["model"]}
 
 
-def search(db, args):
+def search(db, args, *, question=False):
+    """Use strict full-text matching for searches and ranked terms for questions."""
     words = list(dict.fromkeys(tokenize(args.query)))
     if not 1 <= len(words) <= 100:
         raise CollectionError("use 1 to 100 searchable terms")
-    query = " AND ".join('"' + word + '"' for word in words)
+    if question:
+        ignored = set("what how when why who where which explain do does did is are in was the a an of to and for on".split())
+        terms = [w for w in words if w not in ignored and not re.fullmatch(r"[\u3400-\u9fff]", w)]
+        words = terms or words
+    query = (" OR " if question else " AND ").join('"' + word + '"' for word in words)
     hits = []
+    labels = {}
     for row in db.execute(f"""SELECT c.*,b.digest,i.record FROM chapter_search
             JOIN chapter_text c ON c.id=chapter_search.rowid JOIN books_indexed b ON b.item=c.item
             JOIN items i ON i.id=c.item WHERE chapter_search MATCH ? AND {CURRENT}
-            AND (? IS NULL OR c.item=?) ORDER BY rank LIMIT ?""",
-                          (query, args.item, args.item, args.limit)):
+            AND (? IS NULL OR c.item=?) AND (?=0 OR c.target='')
+            ORDER BY rank LIMIT ?""",
+                          (query, args.item, args.item, int(question), args.limit)):
         text = row["body"]
         pos = text.casefold().find(args.query.casefold())
-        offset = max(0, (pos if pos >= 0 else text.casefold().find(words[0])) - 80)
-        hits.append(dict(citation(row), excerpt=text[offset:offset+320]))
+        if pos < 0:
+            folded = text.casefold()
+            pos = next((loc for term in sorted(words, key=len, reverse=True)
+                        if (loc := folded.find(term)) >= 0), -1)
+        if question and pos < 0:
+            continue
+        offset = max(0, pos - 80)
+        item = row["item"]
+        if item not in labels:
+            labels[item] = library_graph.topics(db, item)
+        hits.append(dict(citation(row), topics=labels[item], excerpt=text[offset:offset+320]))
     return {"hits": hits}
+
+
+def ask(db, args):
+    hits = search(db, args, question=True)["hits"]
+    # Refuse stale citations even if the SQLite snapshot still contains the text.
+    for item in {hit["item"] for hit in hits}:
+        row = db.execute("SELECT * FROM items WHERE id=?", (item,)).fetchone()
+        transfer.verified_path(row, args.workspace)
+    return library_qa.answer(args.query, hits, model=args.model, port=args.port, language=args.language)
+
+
+def graph(db, args):
+    return library_graph.graph(db, item=args.item, limit=args.limit)
 
 
 def export(db, args):
@@ -166,12 +196,12 @@ def main(argv=None):
     p.add_argument("--workspace", type=Path, default=Path("staging/bulk"))
     sub = p.add_subparsers(dest="action", required=True)
     commands = {"sync": sync, "list": listing, "translate": translate_book,
-                "search": search, "export": export}
+                "search": search, "export": export, "graph": graph, "ask": ask}
     for name in commands:
         a = sub.add_parser(name)
         if name != "list":
             a.add_argument("--item", type=bulk.positive, required=name in ("translate", "export"))
-        if name in ("sync", "search", "list"):
+        if name in ("sync", "search", "list", "graph", "ask"):
             a.add_argument("--limit", type=bulk.positive, default=10)
         if name in ("translate", "export"):
             a.add_argument("--target", required=name == "translate", default="")
@@ -184,13 +214,19 @@ def main(argv=None):
         if name == "translate":
             a.add_argument("--port", type=bulk.positive, default=8080)
             a.add_argument("--confirm-permission", action="store_true", required=True)
-        if name == "search":
+        if name == "ask":
+            a.add_argument("--model", help="optional loopback llama.cpp alias for quote selection")
+            a.add_argument("--port", type=bulk.positive, default=8080)
+            a.add_argument("--language", choices=("auto", "en", "zh-CN"), default="auto")
+        if name in ("search", "ask"):
             a.add_argument("query")
         if name == "list":
             a.add_argument("--after-id", type=bulk.positive, default=0)
         if name == "export":
             a.add_argument("--output", type=Path, required=True)
     args = p.parse_args(argv)
+    if args.action == "ask" and args.limit > 10:
+        p.error("ask accepts at most ten excerpts")
     if not (args.workspace / "catalog.sqlite3").is_file():
         p.error("missing bulk catalog; check --workspace")
     try:
@@ -208,7 +244,9 @@ def main(argv=None):
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE name='books_indexed'").fetchone():
                     raise CollectionError("run library sync first")
             result = commands[args.action](db, args)
-            print(json.dumps(result))
+            # Preserve readable multilingual citations when the terminal supports UTF-8.
+            utf8 = (getattr(sys.stdout, "encoding", "") or "").lower() in ("utf8", "utf-8")
+            print(json.dumps(result, ensure_ascii=not utf8))
             return 1 if result.get("failed") else 0
     except (OSError, ValueError, sqlite3.Error, CollectionError) as exc:
         p.exit(2, f"library stopped: {exc}\n")

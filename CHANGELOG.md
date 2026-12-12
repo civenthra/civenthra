@@ -5,6 +5,14 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
+### Added
+
+- Offline excerpt answers from receipt-checked sources and optional local AI quote selection.
+- Cross-topic and related-book graphs backed by catalog matches.
+- Reproducible synthetic benchmark for 100,000 records and 300,000 short sections.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

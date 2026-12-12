@@ -84,3 +84,22 @@ def test_translation_checkpoint_and_separate_provenance(catalog, monkeypatch, tm
     assert [json.loads(s)["text"] for s in target.read_text(encoding="utf-8").splitlines()] == ["太阳轨道", "月相周期"]
     assert catalog("sync", "--item", 1, "--rebuild")["indexed"] == 1
     assert not catalog("search", "月相")["hits"]
+
+
+def test_library_ask_and_graph(catalog, tmp_path):
+    response = catalog("ask", "What is the lunar cycle?")
+    assert response["mode"] == "extractive"
+    first = response["citations"][0]
+    assert first["section"] == 2 and "Lunar cycle" in first["quote"]
+    assert first["kind"] == "original" and first["topics"] == ["test"]
+    assert catalog("ask", "不存在的词汇")["mode"] == "no_evidence"
+    assert catalog("graph", "--item", 1)
+    next(tmp_path.rglob("book.txt")).write_bytes(b"changed")
+    with pytest.raises(SystemExit):
+        catalog("ask", "Lunar cycle")
+
+
+def test_search_legacy_schema_with_topic_provenance(catalog):
+    hit = catalog("search", "solar")["hits"][0]
+    assert hit["author"] == "" and hit["topics"] == ["test"]
+    assert catalog("ask", "Solar", "--item", 99)["citations"] == []
