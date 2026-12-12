@@ -86,6 +86,15 @@ A local llama.cpp model can optionally select exact quotes.
 .\.venv\Scripts\python.exe -m civenthra.library ask "What is a lunar cycle?"
 ```
 
+### Sociology in one minute
+
+Play an original bilingual example offline without a model or catalog. [Build from your library](docs/BULK.md#one-minute-lessons--一分钟学科课程)
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.lesson demo --output staging/queue
+Start-Process staging/queue/index.html
+```
+
 ### 2. List sources and collect a small catalog sample
 
 Run these commands from the project folder:

@@ -78,6 +78,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m civenthra.library ask "月相周期是什么"
 ```
 
+### 一分钟社会学
+
+无需模型或书库即可播放原创双语示例。[从原著制作课程](docs/BULK.md#one-minute-lessons--一分钟学科课程)
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.lesson demo --output staging/queue
+Start-Process staging/queue/index.html
+```
+
 ### 2. 查看来源并采集一小批书目
 
 在项目文件夹内运行：
