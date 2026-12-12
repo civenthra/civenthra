@@ -66,6 +66,16 @@ After IA discovery, resolve files before exporting a selection.
 
 Open the HTML file locally. Keep it private. Confirm selections in the CLI.
 
+### Search admitted books offline
+
+After admission, use [the offline library guide](docs/BULK.md#offline-library--从入库到离线检索)
+for local PDF extraction, optional OCR, chapter translation and cited keyword search.
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.library sync --limit 10
+.\.venv\Scripts\python.exe -m civenthra.library search "solar orbit"
+```
+
 ### 2. List sources and collect a small catalog sample
 
 Run these commands from the project folder:
