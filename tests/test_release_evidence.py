@@ -1,7 +1,11 @@
 import hashlib
 import importlib.util
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -90,3 +94,30 @@ def test_dev_lock_is_exact_and_core_has_no_runtime_dependency():
 def test_root_virtual_environment_variants_are_ignored():
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "/.venv-*/" in gitignore
+
+
+def test_installed_ingest_assets_and_redirected_report(tmp_path):
+    # Mirror the wheel layout without a build backend or a package download in CI.
+    tools = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["setuptools"]
+    name = "civenthra.canon"
+    assert name in tools["packages"]
+    assert set(tools["package-data"][name]) == {"canon.json", "safety-reviews.json"}
+    package = tmp_path / "civenthra"
+    data = package / "canon"
+    data.mkdir(parents=True)
+    for module in (ROOT / "civenthra").glob("*.py"):
+        shutil.copyfile(module, package / module.name)
+    for filename in tools["package-data"][name]:
+        shutil.copyfile(ROOT / tools["package-dir"][name] / filename, data / filename)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CIVENTHRA_", "PYTHON"))}
+    env.update(PYTHONIOENCODING="ascii", CIVENTHRA_BOOKS_LIBRARY=str(tmp_path / "empty"))
+    result = subprocess.run(
+        [sys.executable, "-S", "-m", "civenthra.ingest", "--report"], cwd=tmp_path,
+        env=env, capture_output=True, check=True,
+    )
+    assert "收录预览" in result.stdout.decode("utf-8")
+    subprocess.run(
+        [sys.executable, "-S", "-c",
+         "from civenthra import config; assert config.SAFETY_REVIEW_FILE.is_file()"],
+        cwd=tmp_path, env=env, check=True,
+    )

@@ -11,6 +11,30 @@ Python，Windows 可替换成 `.\.venv\Scripts\python.exe`。默认私有目录
 加入同一个 `--workspace D:/my-library`。开始前确定目录，回执绑定本机绝对路径。
 不要提交工作目录、复核文件或密钥，也不要让其他人向工作目录写入文件。
 
+## Reliable batches / 可靠续跑（v0.3.1）
+
+Only harvest creates a workspace. Stop all writers before moving the complete
+folder, including the SQLite files and quarantine. Use the new workspace path
+and rerun verify. Re-export inspection files after a move. Historical receipt
+paths stay intact. Invalid files are excluded from exports and reported with
+exit code 1. Verification of zero files also exits 1. A missing workspace exits 2.
+
+停止所有写入后整体复制工作目录，保留 SQLite 相关文件及 quarantine。
+用新路径运行 verify，再重新导出复核清单。原始回执不改写。
+缺失目录返回 2，零文件校验或导出时发现失效文件返回 1。失效文件不进入清单。
+
+For the next export batch pass `--after-id N` using the previous `last_id`
+with identical filters. Restart from the first page to include newly eligible
+earlier IDs. Ordinary query errors are retried after other topics on the next
+run. Quota, credentials and persistent network failures stop the job.
+Limited retries rotate through failed items. A later hit can supply a missing
+OpenAlex PDF before review. No existing approval is transferred to another URL.
+
+分批导出时保持筛选条件不变，把上次返回的 last_id 传给 `--after-id`。
+新进入复核队列的早期编号需要从头检查。普通查询失败留待下一轮，
+优先跑其他主题。限流、认证异常和持续网络故障会中止任务。
+小批重试轮换处理，后续检索可补充此前缺失的 PDF，已有审批不会转给新链接。
+
 ## 1. Discover / 获取书目
 
 ```sh

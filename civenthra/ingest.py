@@ -220,6 +220,9 @@ def build(limit: Optional[int] = None, only_nos: Optional[List[int]] = None,
 
 
 def main(argv=None):
+    # Reports contain CJK text and symbols even when redirected on Windows.
+    if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="civenthra.ingest", description="建立文明穹顶索引")
     ap.add_argument("--limit", type=int, default=None, help="只处理前 N 本")
     ap.add_argument("--nos", type=str, default=None, help="指定书号，逗号分隔")

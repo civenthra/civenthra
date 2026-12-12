@@ -4,12 +4,13 @@ from __future__ import annotations
 import hashlib
 import http.client
 import ipaddress
+import json
 import re
 import socket
 import ssl
 import tempfile
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
 
 from .collect import (CollectionError, _request, _resume_receipt,
@@ -190,32 +191,83 @@ def _check_file(path, receipt, length):
                     raise CollectionError("empty text file")
 
 
+def _target(root, item):
+    root = Path(root)
+    root = root.parent.resolve() / root.name
+    key = item["item_id"]
+    target = root / item["source_id"] / key[:2] / key / item["filename"]
+    sidecar = target.with_name(target.name + ".receipt.json")
+    if any(p.is_symlink() or p.resolve() != p for p in (root, target, sidecar)):
+        raise CollectionError("quarantine path contains a link")
+    return target, sidecar
+
+
+def _matches_location(stored, target):
+    # Old prefixes are provenance only. Never read a file through a stored path.
+    if stored == str(target):
+        return True
+    if not isinstance(stored, str) or target.parents[3].name != "quarantine":
+        return False
+    path = PurePosixPath(stored.replace("\\", "/"))
+    return ((path.is_absolute() or PureWindowsPath(stored).is_absolute())
+            and ".." not in path.parts and path.parts[-5:] == target.parts[-5:])
+
+
+def _evidence(item, record, review, hosts):
+    return {
+        "uid": record["uid"], "title": item["title"], "territory": review["territory"],
+        "rights": item["rights"], "access": item["access"], "allowed_hosts": hosts,
+        "quarantine_status": "awaiting_human_import_approval",
+    }
+
+
+def _existing(target, sidecar, item, evidence, client, max_bytes=None):
+    receipt = _resume_receipt(target, sidecar, item)
+    if receipt is None:
+        return None
+    if (any(receipt.get(k) != v for k, v in evidence.items())
+            or type(receipt.get("bytes")) is not int
+            or (max_bytes is not None and receipt["bytes"] > max_bytes)
+            or not _matches_location(receipt.get("path"), target)):
+        raise CollectionError("prior receipt does not match review, path or byte limit")
+    client.check(receipt["final_url"])
+    _check_file(target, receipt, None)
+    return dict(receipt, path=str(target))
+
+
+def verified_path(row, workspace: Path) -> Path:
+    """Locate and verify a workspace item offline, including a moved v0.3.0 pair."""
+    try:
+        record, review = json.loads(row["record"]), json.loads(row["review"])
+        item, hosts = _item(record, review)
+        target, sidecar = _target(Path(workspace).resolve() / "quarantine", item)
+        if (row["source"] != record["source"] or row["uid"] != record["uid"]
+                or not _matches_location(row["path"], target)):
+            raise CollectionError("catalog identity or path mismatch")
+        client = _CheckedOpener(hosts.copy(), item["source_id"], None)
+        receipt = _existing(target, sidecar, item, _evidence(item, record, review, hosts), client)
+        if receipt is None or receipt["sha256"] != row["sha256"]:
+            raise CollectionError("missing file or catalog hash mismatch")
+        return target
+    except CollectionError:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
+        raise CollectionError("file or receipt verification failed") from exc
+
+
 def fetch(record: dict, review: dict, root: Path, *, max_bytes: int, opener=None) -> dict:
     """Publish a verified file and its receipt together, never overwriting a prior pair."""
     item, hosts = _item(record, review)
     if type(max_bytes) is not int or max_bytes <= 0:
         raise CollectionError("positive byte limit required")
-    source, key = item["source_id"], item["item_id"]
-    evidence = {
-        "uid": record["uid"], "title": item["title"], "territory": review["territory"],
-        "rights": item["rights"], "access": item["access"], "allowed_hosts": hosts,
-        "quarantine_status": "awaiting_human_import_approval",
-    }
+    source = item["source_id"]
+    evidence = _evidence(item, record, review, hosts)
     try:
-        root = Path(root).resolve()
-        folder = root / source / key[:2] / key
-        target = folder / item["filename"]
-        sidecar = target.with_name(target.name + ".receipt.json")
-        if any(p.resolve() != p for p in (target, sidecar)):
-            raise CollectionError("quarantine path contains a link")
+        target, sidecar = _target(root, item)
+        folder = target.parent
         client = _CheckedOpener(hosts.copy(), source, opener)
-        existing = _resume_receipt(target, sidecar, item)
+        existing = _existing(target, sidecar, item, evidence, client, max_bytes)
         if existing is not None:
-            if (any(existing.get(k) != v for k, v in evidence.items())
-                    or existing["bytes"] > max_bytes or existing["path"] != str(target)):
-                raise CollectionError("prior receipt does not match review or byte limit")
-            client.check(existing["final_url"])
-            _check_file(target, existing, None)
             return existing
         if folder.exists():
             raise CollectionError("quarantine folder already exists without evidence")
@@ -225,7 +277,7 @@ def fetch(record: dict, review: dict, root: Path, *, max_bytes: int, opener=None
             receipt = download_url(item["download_url"], stage / target.name,
                                    allowed_hosts=client.hosts, max_bytes=max_bytes, opener=client)
             _check_file(stage / target.name, receipt, client.length)
-            receipt.update(evidence, schema=1, source_id=source, item_id=key, path=str(target))
+            receipt.update(evidence, schema=1, source_id=source, item_id=item["item_id"], path=str(target))
             _write_json_atomic(stage / sidecar.name, receipt)
             stage.rename(folder)
             return receipt
