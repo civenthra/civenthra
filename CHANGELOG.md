@@ -5,6 +5,14 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
+### Added
+
+- Incremental SQLite FTS5 library for verified, admitted files with source citations.
+- Chapter splitting for UTF-8 text, optional Poppler extraction and Tesseract OCR.
+- Local llama.cpp translation with section checkpoints and separate original and draft exports.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

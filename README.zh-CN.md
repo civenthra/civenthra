@@ -58,6 +58,16 @@ python -m venv .venv
 双击打开本机的 `staging/ready-review.html`。清单含私人数据，请勿分享。
 勾选导出后按[批量指南](docs/BULK.md)完成复核确认。若无可用文件，请换主题再试。
 
+### 入库后离线检索
+
+完成复核入库后，按[离线书库指南](docs/BULK.md#offline-library--从入库到离线检索)
+完成自动分章、PDF 提取、可选 OCR 和本地整书翻译。原文和机器译文可独立导出。
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.library sync --limit 10
+.\.venv\Scripts\python.exe -m civenthra.library search "太阳轨道"
+```
+
 ### 2. 查看来源并采集一小批书目
 
 在项目文件夹内运行：

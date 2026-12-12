@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "civenthra-local"
-version = "0.4.0"
+version = "0.5.0"
 description = "Local-first, source-grounded knowledge prototype"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -41,6 +41,7 @@ voice-edge = ["edge-tts>=7,<8"]
 [project.scripts]
 civenthra = "civenthra.cli:main"
 civenthra-ingest = "civenthra.ingest:main"
+civenthra-library = "civenthra.library:main"
 civenthra-bulk = "civenthra.bulk:main"
 civenthra-collect = "civenthra.collect:main"
 civenthra-serve = "civenthra.serve:main"

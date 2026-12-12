@@ -11,6 +11,85 @@ Python，Windows 可替换成 `.\.venv\Scripts\python.exe`。默认私有目录
 加入同一个 `--workspace D:/my-library`。开始前确定目录，回执绑定本机绝对路径。
 不要提交工作目录、复核文件或密钥，也不要让其他人向工作目录写入文件。
 
+## Offline library / 从入库到离线检索
+
+Use Python 3.11+ with SQLite FTS5. Run after **admit** in step 4.
+This local chapter index is separate from the original canon-based answer service.
+It does not change the shared canon or automatically add chapters to AI answers.
+Back up the complete private workspace with all writers stopped. Its database now
+contains readable text, translations and search terms. Do not publish it.
+
+完成第 4 步入库后运行。命令沿用批量采集的工作目录，可在子命令前指定
+`--workspace D:/my-library`。使用带 SQLite FTS5 的 Python 3.11 或更新版本。
+本地索引和原有问答服务相互独立。书库数据会包含原文、机器译文和索引词，
+请停止写入后整体备份，切勿上传。
+
+```sh
+python -m civenthra.library sync --limit 10
+python -m civenthra.library list --limit 20
+python -m civenthra.library search "solar orbit"
+python -m civenthra.library search "太阳轨道"
+```
+
+- The first sync verifies receipts and indexes up to ten admitted books.
+  Repeat for additional batches. Failed books are listed with their errors.
+  Lookup uses local keyword matching and returns a section excerpt, source ID,
+  URL, hash and translation label. Search reads the last indexed snapshot.
+  Use `python -m civenthra.bulk verify` to check the current files.
+- 运行 sync 复核文件回执并建立索引。重复运行会跳过已处理的相同文件，
+  每本独立提交，单本失败不影响其余书籍。list 可用 `--after-id` 翻页。
+  检索读取已建立的快照，返回片段、来源、章节、哈希和译文标识。
+  当前分词针对中英文，检索时不会自动翻译查询词。
+- UTF-8 TXT works directly. PDF requires local Poppler command-line tools
+  `pdfinfo` and `pdftotext`. For scanned pages also install `pdftoppm`,
+  Tesseract and the appropriate language packs on PATH. They are optional,
+  separately distributed tools. Use updated tools and isolate untrusted files.
+  Only process reviewed inputs. Default OCR runs on pages with no alphanumeric
+  text. A page number alone may suppress OCR on a scanned page.
+- TXT 使用 UTF-8。PDF 文字层依赖 Poppler 的 pdfinfo、pdftotext。扫描页还要
+  pdftoppm、Tesseract 和相应语言包，各命令需在 PATH 中。默认按页判断，
+  可用 `--ocr never` 跳过识别，或用 `--ocr always --language eng+chi_sim`
+  强制中英文识别。工具缺失时按书报告错误。按中英文标题、Markdown 标题
+  和长度分段，每段最多 20,000 字符，分段编号未必等同原书章号。
+  单份 PDF 上限 10,000 页。质量与篇章顺序请对照原件检查。
+
+For an existing local rapidocr-onnxruntime installation, choose
+`python -m civenthra.library sync --engine rapidocr`. Poppler is still required.
+RapidOCR uses its own installed models. The language argument only controls
+Tesseract. Neither engine nor any OCR model is bundled.
+
+若已有 rapidocr-onnxruntime 环境，可在该环境运行
+`python -m civenthra.library sync --engine rapidocr`。仍需 Poppler。
+RapidOCR 使用其本地模型，语言包参数仅适用于 Tesseract。
+
+### Local translation and export / 本地整书翻译与导出
+
+Replace 1 with the item number from list. Use a trusted local llama.cpp
+server already running on loopback, with the matching model alias. The
+collector neither downloads weights nor starts a cloud service. Only start
+translation after checking the rights for the specific book, translation
+and intended use. Use a distinct model label for each model revision.
+
+以下用 1 举例，请替换为 list 返回的 item 编号。启动本机可信的 llama.cpp
+服务，端口、模型别名应与实际配置一致。确认具有翻译许可后再执行。
+对每个版本使用独立的模型别名，避免断点续跑时混入不同模型的译文。
+
+```sh
+python -m civenthra.library translate --item 1 --target zh-CN --model local-model --port 8080 --confirm-permission
+python -m civenthra.library export --item 1 --target zh-CN --model local-model --output staging/translation.jsonl
+python -m civenthra.library export --item 1 --output staging/original.jsonl
+```
+
+Translation uses the loopback chat completions endpoint. Each completed section
+is saved and searchable separately. Rerun the same command after interruption.
+Outputs are drafts, not verified translations. Exports require all sections
+and a new output path. Each UTF-8 JSONL line includes a section and its citation.
+
+仅连接 127.0.0.1 上指定端口。目标语言可改为 en。按段保存、原译分离，
+中断后重复同一命令即可继续。机译草稿需人工校对，程序无法保证没有漏译。
+完整导出要求每段都已保存，使用新的输出文件名。若指定
+`sync --item 1 --rebuild`，成功后该书的旧索引及机译草稿将被替换，
+请先备份。提取失败则保留原有记录。
 ## Review desk / 离线复核工作台
 
 **v0.4.0** · Run these commands after discovering records and resolving IA files.

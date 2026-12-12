@@ -97,6 +97,12 @@ tests/test_authorizations.py
 tests/test_archive_audit.py
 tests/test_backend_identity.py
 tests/test_bulk.py
+tests/test_library.py
+tests/test_extract.py
+tests/test_translate.py
+civenthra/library.py
+civenthra/extract.py
+civenthra/translate.py
 tests/test_review.py
 tests/test_quality.py
 civenthra/review.py
