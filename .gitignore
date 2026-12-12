@@ -110,6 +110,9 @@ credentials*.json
 !/scripts/live_collection_smoke.py
 /tests/**
 !/tests/test_bulk.py
+!/tests/test_review.py
+!/tests/test_quality.py
+**/*review*.html
 !/tests/test_discovery.py
 !/tests/test_transfer.py
 !/tests/test_open_source_audit.py

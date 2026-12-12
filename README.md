@@ -54,6 +54,18 @@ Try a single small metadata page first.
 The offline scale test processes 100,000 unique synthetic records. Actual file
 availability, quotas and individual review determine how many books you can obtain.
 
+**Offline review desk** · [Open the guide](docs/BULK.md#review-desk--离线复核工作台)
+to search local records, compare alternate PDFs and inspect quality warnings.
+After IA discovery, resolve files before exporting a selection.
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.bulk resolve --limit 3
+.\.venv\Scripts\python.exe -m civenthra.bulk export --state ready --alternatives --limit 100 --output staging/ready.jsonl
+.\.venv\Scripts\python.exe -m civenthra.bulk review staging/ready.jsonl --output staging/ready-review.html --lang en
+```
+
+Open the HTML file locally. Keep it private. Confirm selections in the CLI.
+
 ### 2. List sources and collect a small catalog sample
 
 Run these commands from the project folder:
