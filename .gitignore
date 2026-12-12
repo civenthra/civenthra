@@ -154,3 +154,10 @@ credentials*.json
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+!/tests/test_lesson.py
+!/tests/test_lesson_player.py
+!/tests/test_lesson_media.py
+**/draft.json
+**/lesson.json
+**/captions.srt

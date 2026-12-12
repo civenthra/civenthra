@@ -399,3 +399,73 @@ The offline scale test replays 1,001 synthetic pages across two runs, retaining
 and admission. No live throughput or book count is guaranteed.
 离线压测分两次处理 1,001 页合成数据，100,100 条命中保留 100,000 个不同标识。
 下载和入库另用模拟响应验证。实际取得的完整著作数量需独立核验。
+
+## One-minute lessons / 一分钟学科课程
+
+Run these commands from the repository with the virtual environment activated.
+在仓库根目录激活虚拟环境。每次指定一个新输出目录，保留已有版本。
+
+```powershell
+python -m civenthra.lesson demo --output staging/queue
+Start-Process staging/queue/index.html
+```
+
+This original sociology example needs no catalog, model or network. Select a local
+voice if available. The default is silent. The player follows six 10-second
+slots. Browser speech may restart on seek or be cut off at a boundary.
+原创示例可断网使用。播放器默认静音，只使用浏览器标记为本机的中英文语音。
+每段固定十秒，拖动会重读当前段，过长的朗读可能被截断。
+
+### From an admitted book / 从已入库原著生成
+
+Use `python -m civenthra.library list` after `sync`. Substitute the actual item,
+section and locally served model name. Use only material you have permission to adapt.
+Choose a trusted local llama.cpp server with enough context. Only the Chinese topic
+and selected original section (up to 20,000 characters) go to the model at
+`127.0.0.1:8080/v1/chat/completions`. Change the port with `--port`.
+运行书库同步后查询条目编号，替换下方编号、章节序号和本机模型名。只处理有权改编的材料。
+先启动可信的本机 llama.cpp 服务，确保上下文足够。仅向本机模型发送中文主题和所选原文段落。
+
+```powershell
+python -m civenthra.lesson draft --item 1 --section 1 --subject "排队与社会规范" --subject-en "Queues and social norms" --model local --confirm-permission --output staging/review01
+```
+
+Review `staging/review01/draft.json` before continuing. Check each claim,
+translation, visual prompt and quotation against the book. Edit the single-line
+fields `zh` (≤42 characters), `en` (≤21 words, ≤180 characters), `scene`
+(≤300 characters) and `quote` (8–120 exact characters). Keep source metadata intact.
+The build verifies the original file and indexed section again. Matching text alone
+cannot establish that a claim is accurate.
+逐段复核讲解、翻译、场景提示词和引文。保持出处字段不变。程序复查文件和章节摘要，
+并核对逐字引文，观点是否忠实仍须人工判断。确认后运行下方命令。
+
+```powershell
+python -m civenthra.lesson build --draft staging/review01/draft.json --confirm-reviewed --output staging/course01
+Start-Process staging/course01/index.html
+```
+
+Keep the folder private and intact. It contains `index.html`, `lesson.json` with
+source excerpts, `captions.srt` and any attached media. Expand **Source** to
+read the current quotation. This produces a local playback folder, without uploading
+or encoding a single video.
+整个目录包含原文摘句、中英字幕及选用的媒体，请留在本机。在播放器展开“查阅原著”可看当前引文。
+程序不上传课程，也不合成单个成片。
+
+### Optional local media / 可选本机媒体
+
+Append these options to **build** only after configuring
+[local approvals](../authorizations.example.json). Use a new output directory.
+
+- `--h3` runs six local jobs using the separately installed H3 backend.
+  Enable `scene_backend=h3` and review the `minimax-h3` authorization first.
+  Job files and intermediate clips remain in the configured H3 output directory.
+- `--avatar presenter.mp4` attaches a muted prerecorded presenter.
+  `--narration voice.wav` adds selectable mono or stereo PCM audio. Prepare
+  synchronized 60-second assets and check browser codec support yourself.
+  Approve each file under `lesson-avatar` or `lesson-narration` with scope
+  `local-educational-playback`, constraints `identity-consent` and
+  `no-redistribution`, and its SHA-256 as `input_sha256`.
+
+可选接入独立安装的 H3、已授权的预录数字人和本机旁白。H3 会留下六段任务的中间文件。
+按上述组件名、范围和文件摘要配置授权。请预先对齐一分钟的音画，检查实际播放效果。
+数字人视频静音，录音需在播放菜单中选取。未内置模型权重、克隆声音或自动对口型功能。

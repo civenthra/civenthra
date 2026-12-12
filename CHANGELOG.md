@@ -5,6 +5,12 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
+- Create reviewed bilingual lessons from verified original sections using a local model.
+- Play a 60-second sociology demo offline with bilingual subtitles and optional local speech.
+- Attach authorized H3 clips, prerecorded presenter video and PCM narration.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added
