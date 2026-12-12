@@ -7,6 +7,9 @@ start it implicitly.
 本文说明独立联网采集流程。采集必须由用户显式启动；离线检索和问答服务不会
 暗中联网，也不会自动调用采集器。
 
+For paged IA and OpenAlex discovery, see [Bulk collection](BULK.md).
+IA 与 OpenAlex 翻页检索、批量下载和续跑见[批量采集指南](BULK.md)。
+
 ## Boundary / 边界
 
 The public collector supports official catalogs, public-domain works, open

@@ -85,6 +85,7 @@ credentials*.json
 !/canon/*_policy.json
 !/canon/example*.json
 /docs/**
+!/docs/BULK.md
 !/docs/OPEN_SOURCE_READINESS.md
 !/docs/SAFETY_MODEL.md
 !/docs/ARCHITECTURE.md
@@ -108,6 +109,9 @@ credentials*.json
 !/scripts/media_integrity.py
 !/scripts/live_collection_smoke.py
 /tests/**
+!/tests/test_bulk.py
+!/tests/test_discovery.py
+!/tests/test_transfer.py
 !/tests/test_open_source_audit.py
 !/tests/test_scene_backend.py
 !/tests/test_voice_consent.py

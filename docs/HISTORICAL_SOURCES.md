@@ -5,8 +5,9 @@ Reviewed / 核查日期：2026-11-15。
 This inventory preserves the historical source landscape, including attempted,
 disabled, manual and metadata-only routes. A source entry is not a claim that
 the public collector can acquire complete books from it today. The machine-readable
-inventory is [historical_sources.json](historical_sources.json); current runnable
-adapters remain in [public_sources.json](../civenthra/public_sources.json).
+inventory is [historical_sources.json](historical_sources.json); the snapshot and OAI adapters are in
+[public_sources.json](../civenthra/public_sources.json). The separate [bulk CLI](BULK.md)
+supports IA and OpenAlex. 批量采集入口现已支持 IA 和 OpenAlex。
 
 The inventory contains **68 source/service records**, with language variants and
 collection profiles nested within records. It deliberately includes attempted
@@ -68,6 +69,9 @@ which must be reverified before an HTTPS-only public adapter is added.
 | D5; D5x | Open Library | Public fulltext catalog → IA metadata/files; non-English variant shares source. / 借阅项不冒充公开文件。 |
 
 ## STEM workflow / 理工科专项
+
+**v0.3.0** — Run the public [bulk workflow](BULK.md) for both routes.
+两条路线现可直接使用[批量采集命令](BULK.md)。以下私有脚本名称和探测结果仅供追溯。
 
 The inspected seed file contains **803 subject tuples** across the original,
 appended and third-batch sets. The IA route uses `iaharvest.py` with `--seeds stem`

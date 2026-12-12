@@ -34,6 +34,18 @@ python -m venv .venv
 无需执行环境激活脚本。macOS/Linux 使用 `python3 -m venv .venv` 创建环境，
 并将后续命令中的 `.\.venv\Scripts\python.exe` 替换为 `.venv/bin/python`。
 
+### 批量采集 Internet Archive 与 OpenAlex
+
+[十万级批量采集指南](docs/BULK.md)提供 803 组 STEM 主题自动翻页、跨批次去重、
+正文地址解析、复核后批量下载、校验和断点续跑。先用 3 条元数据试跑。
+
+```powershell
+.\.venv\Scripts\python.exe -m civenthra.bulk harvest --source ia --query mathematics --page-size 3
+.\.venv\Scripts\python.exe -m civenthra.bulk status
+```
+
+十万条规模通过合成书目离线测试。实际能取得的正文数量取决于来源开放情况、配额和逐项复核。
+
 ### 2. 查看来源并采集一小批书目
 
 在项目文件夹内运行：
@@ -58,7 +70,7 @@ python -m venv .venv
 | DOAB | 图书／章节元数据及链接 |
 | OpenEdition Books | `books` 集合元数据，含章节 |
 | NCBI Bookshelf | `nbk_meta` 元数据；只有部分条目提供全文 |
-| Internet Archive | 搜索第一页元数据快照；每条仍需复核访问条件 |
+| Internet Archive | collect 获取首页快照，bulk 支持批量翻页和逐项文件解析 |
 | 英文 Wikisource | 官方转储文件的校验和清单 |
 | 中文 Wikisource | 官方转储文件的校验和清单 |
 

@@ -26,6 +26,7 @@ CONTRIBUTING.md
 CONTRIBUTING.zh-CN.md
 CODE_OF_CONDUCT.md
 docs/ARCHITECTURE.md
+docs/BULK.md
 docs/COLLECTION.md
 docs/COLLECTION_LIVE_CHECK.md
 docs/HISTORICAL_SOURCES.md
@@ -39,6 +40,10 @@ examples/synthetic_demo.py
 civenthra/__init__.py
 civenthra/airgap.py
 civenthra/authorizations.py
+civenthra/bulk.py
+civenthra/discovery.py
+civenthra/transfer.py
+civenthra/stem_seeds.json
 civenthra/cli.py
 civenthra/collect.py
 civenthra/companion/LICENSE
@@ -91,6 +96,9 @@ tests/test_airgap.py
 tests/test_authorizations.py
 tests/test_archive_audit.py
 tests/test_backend_identity.py
+tests/test_bulk.py
+tests/test_discovery.py
+tests/test_transfer.py
 tests/test_collect.py
 tests/test_graph.py
 tests/test_i18n.py

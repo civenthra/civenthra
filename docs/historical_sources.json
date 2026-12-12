@@ -10,7 +10,7 @@
     "probe_code": "Probe code exists; execution and successful acquisition are not established.",
     "reference_only": "Mentioned as a fallback in code or documentation; no implemented acquisition established."
   },
-  "public_support_values": ["registry-adapter", "partial-language-registry", "documented-not-integrated"],
+  "public_support_values": ["bulk-adapter", "registry-adapter", "partial-language-registry", "documented-not-integrated"],
   "url_note": "HTTPS homepages identify sources. They are not blanket assertions of current availability or automated access. See live verification separately.",
   "sources": [
     {"id":"project-gutenberg","name":"Project Gutenberg","url":"https://www.gutenberg.org/","historical_keys":["gutenberg"],"evidence":"books/library/collector.py:gutenberg_hits,gutenberg_download","evidence_class":"registered","method":"Official CSV catalog; title/author matching; official item TXT download.","public_support":"registry-adapter"},
@@ -33,7 +33,7 @@
     {"id":"ar5iv","name":"ar5iv","url":"https://ar5iv.labs.arxiv.org/","historical_keys":["C2-html-helper"],"evidence":"books/tools/channels.py:Arxiv.fetch","evidence_class":"helper","method":"HTML rendering of arXiv papers; fallback to official arXiv PDF if unavailable. Check mathematical/text completeness.","public_support":"documented-not-integrated"},
     {"id":"nasa-ntrs","name":"NASA Technical Reports Server","url":"https://ntrs.nasa.gov/","historical_keys":["C3"],"evidence":"books/tools/channels.py:GovReports; books/tools/source_recon.py:probe_nasa","evidence_class":"registered","method":"Citations search API -> downloads API -> public fulltext TXT/PDF. Technical reports, not automatically books.","public_support":"documented-not-integrated"},
     {"id":"rfc-editor","name":"RFC Editor","url":"https://www.rfc-editor.org/","historical_keys":["C4"],"evidence":"books/tools/channels.py:Rfc,CHANNEL_STATUS","evidence_class":"registered","method":"Cached rfc-index.txt -> exact RFC number -> TXT. Match protocol version; never substitute a similarly titled technical document for a book.","public_support":"documented-not-integrated"},
-    {"id":"openalex","name":"OpenAlex","url":"https://openalex.org/","historical_keys":["D1","OA-STEM"],"evidence":"books/tools/channels.py:OpenAlexOA; books/tools/oabooks.py:oa_search_page,resolve_and_fetch","evidence_class":"registered","method":"Works search type:book and open_access.is_oa -> cursor pagination -> DOI/location dedup -> reviewed publisher PDF/EPUB resolution. Operator-configured API credentials/quota may be required; none are distributed.","public_support":"documented-not-integrated"},
+    {"id":"openalex","name":"OpenAlex","url":"https://openalex.org/","historical_keys":["D1","OA-STEM"],"evidence":"books/tools/channels.py:OpenAlexOA; books/tools/oabooks.py:oa_search_page,resolve_and_fetch","evidence_class":"registered","method":"Works search type:book and open_access.is_oa -> cursor pagination -> DOI/location dedup -> reviewed publisher PDF/EPUB resolution. Operator-configured API credentials/quota may be required; none are distributed.","public_support":"bulk-adapter"},
     {"id":"core","name":"CORE","url":"https://core.ac.uk/","historical_keys":["D2"],"evidence":"books/tools/channels.py:CoreOA","evidence_class":"registered","method":"v3 works search -> downloadUrl. Historical comments report anonymous availability, not a current authentication guarantee; recheck service requirements.","public_support":"documented-not-integrated"},
     {"id":"openaire","name":"OpenAIRE","url":"https://explore.openaire.eu/","historical_keys":["D3"],"evidence":"books/tools/channels.py:OpenAire,EXTRA_ORDER","evidence_class":"registered","method":"Publications API -> instance webresource -> reviewed fulltext link. Historical automatic fallback disabled because landing pages yielded no PDFs.","public_support":"documented-not-integrated"},
     {"id":"zenodo","name":"Zenodo","url":"https://zenodo.org/","historical_keys":["D4"],"evidence":"books/tools/channels.py:Zenodo","evidence_class":"registered","method":"Records API -> public file TXT/PDF/EPUB; verify exact record identity and file access/license.","public_support":"documented-not-integrated"},
@@ -98,7 +98,7 @@
     "rate_policy": "Use current official service limits, low bounded concurrency and bounded retries; respect 429/Retry-After. Historical jobs=2 is not permission to exceed current policy. Estimate request budget before large pages; operator credentials are local configuration.",
     "historical_evidence": "Existing STEM candidate/picked/ingest artifacts and a private inventory snapshot establish that the route was exercised; no current complete-book inventory or success count is asserted here.",
     "live_probe_2026_11_15": {"ia":"mediatype:texts AND collection:cdl AND title:physics; rows=3; valid response with 3 identifiers and numFound=241; no per-item content or rights clearance implied","openalex":"physics, type:book, is_oa:true, per-page=3; anonymous request returned HTTP 429; not marked operationally passed"},
-    "public_support": "documented-not-integrated"
+    "public_support": "bulk-adapter"
   },
   "non_sources": [
     {"id":"manual-import","method":"Operator-supplied authorized local TXT/PDF/EPUB with provenance; no hosted collection endpoint."},
