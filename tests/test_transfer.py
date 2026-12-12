@@ -197,3 +197,67 @@ def test_transient_response_does_not_publish(monkeypatch, ia, review, tmp_path, 
         transfer.fetch(ia, review, tmp_path, max_bytes=512, opener=Client(reply))
     assert exc.value.retry_after == delay
     assert not any(p.is_file() for p in tmp_path.rglob("*"))
+
+
+@pytest.fixture
+def moved(tmp_path, ia, review):
+    old = tmp_path / "old"
+    new = tmp_path / "moved"
+    receipt = transfer.fetch(ia, review, old / "quarantine", max_bytes=512, opener=Client(Reply()))
+    row = dict(source="ia", uid=ia["uid"], path=receipt["path"], sha256=receipt["sha256"],
+               record=json.dumps(ia), review=json.dumps(review))
+    old.rename(new)
+    target = new / Path(row["path"]).relative_to(old.resolve())
+    return new, row, target, target.with_name("book.txt.receipt.json")
+
+
+def test_moved_workspace_is_verified_and_resumed_without_rewriting(moved, ia, review):
+    workspace, row, target, sidecar = moved
+    original = sidecar.read_bytes()
+    assert transfer.verified_path(row, workspace) == target
+    receipt = transfer.fetch(ia, review, workspace / "quarantine", max_bytes=512, opener=Client())
+    assert receipt["path"] == str(target)
+    assert receipt["resume_status"] == "already_verified"
+    assert sidecar.read_bytes() == original
+    target.unlink()
+    with pytest.raises(CollectionError):
+        transfer.verified_path(row, workspace)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("path", "/wrong/book.txt"), ("uid", "other"), ("source_id", "other"),
+    ("item_id", "wrong"), ("allowed_hosts", ["unapproved.example"]),
+    ("rights", {}), ("bytes", 1), ("final_url", "https://elsewhere.example/book.txt"),
+    ("sha256", "0" * 64),
+])
+def test_moved_receipt_still_must_match(moved, key, value):
+    workspace, row, _, sidecar = moved
+    receipt = json.loads(sidecar.read_text(encoding="utf-8"))
+    receipt[key] = value
+    sidecar.write_text(json.dumps(receipt), encoding="utf-8")
+    with pytest.raises(CollectionError):
+        transfer.verified_path(row, workspace)
+
+
+def test_moved_catalog_must_match(moved):
+    workspace, row, target, _ = moved
+    for key, value in (("path", str(target.with_name("other.txt"))),
+                       ("uid", "other"), ("sha256", "0" * 64)):
+        with pytest.raises(CollectionError):
+            transfer.verified_path(dict(row, **{key: value}), workspace)
+    target.write_bytes(b"changed")
+    with pytest.raises(CollectionError):
+        transfer.verified_path(row, workspace)
+
+
+def test_linked_quarantine_is_rejected(moved):
+    workspace, row, _, _ = moved
+    root = workspace / "quarantine"
+    outside = workspace.parent / "external"
+    root.rename(outside)
+    try:
+        root.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("directory symlinks unavailable")
+    with pytest.raises(CollectionError, match="link"):
+        transfer.verified_path(row, workspace)

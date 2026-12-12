@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 from . import discovery, transfer
-from .collect import CollectionError, DEFAULT_MAX_BYTES, _file_sha256
+from .collect import CollectionError, DEFAULT_MAX_BYTES
 from .sources import RIGHTS_BASES
 
 SEEDS = Path(__file__).with_name("stem_seeds.json")
@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS jobs (
  size INTEGER, pages INTEGER DEFAULT 0, cursor TEXT DEFAULT '',
  UNIQUE(source,profile,label,query,size)
 );
+CREATE TABLE IF NOT EXISTS job_errors (job INTEGER PRIMARY KEY, error TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS attempts (item INTEGER PRIMARY KEY, turn INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS turns ON attempts(turn);
 CREATE TABLE IF NOT EXISTS items (
  id INTEGER PRIMARY KEY, source TEXT, uid TEXT, record TEXT NOT NULL,
  edition TEXT NOT NULL, state TEXT NOT NULL, review TEXT, error TEXT,
@@ -73,12 +76,15 @@ def save_page(db, job, records, cursor):
                 state = "pending" if job["source"] == "ia" else "no_pdf"
             item = db.execute("""
                 INSERT INTO items(source,uid,record,edition,state) VALUES(?,?,?,?,?)
-                ON CONFLICT(source,uid) DO NOTHING RETURNING id
+                ON CONFLICT(source,uid) DO UPDATE SET record=excluded.record,
+                    state='ready',edition=excluded.edition
+                WHERE items.state='no_pdf' AND excluded.state='ready' RETURNING id
             """, (job["source"], record["uid"], encode(record), edition_key(record), state)).fetchone()
             if item is None:
                 item = db.execute("SELECT id FROM items WHERE source=? AND uid=?",
                                   (job["source"], record["uid"])).fetchone()
             db.execute("INSERT OR IGNORE INTO hits VALUES(?,?)", (job["id"], item[0]))
+        db.execute("DELETE FROM job_errors WHERE job=?", (job["id"],))
         db.execute("UPDATE jobs SET pages=pages+1,cursor=? WHERE id=?",
                    (cursor, job["id"]))
 
@@ -107,9 +113,11 @@ def harvest(db, args):
             db.execute("INSERT OR IGNORE INTO jobs(source,profile,label,query,size) VALUES(?,?,?,?,?)", key)
             jobs.append(db.execute("""SELECT id FROM jobs WHERE source=? AND profile=?
                                   AND label=? AND query=? AND size=?""", key).fetchone()[0])
-    count = 0
-    for job_id in jobs:
-        while count < args.max_pages:
+    count = failures = 0
+    # Prefer untouched topics over previously failing ones even with a one-page budget.
+    blocked = {r[0] for r in db.execute("SELECT job FROM job_errors")}
+    for job_id in sorted(jobs, key=blocked.__contains__):
+        while count + failures < args.max_pages:
             job = db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
             if job["cursor"] is None or job["pages"] >= args.pages_per_query:
                 break
@@ -119,17 +127,32 @@ def harvest(db, args):
                 if cursor is not None and cursor == job["cursor"]:
                     raise CollectionError("non-advancing cursor")
             except CollectionError as exc:
-                raise CollectionError(f"{args.source} job {job_id} page {job['pages']+1}: {exc}") from exc
+                reason = f"{args.source} job {job_id} page {job['pages']+1}: {exc}"
+                if isinstance(exc, discovery.TransientError) or str(exc).startswith(("metadata HTTP 401", "metadata HTTP 403")):
+                    raise CollectionError(reason) from exc
+                with db:
+                    db.execute("INSERT OR REPLACE INTO job_errors VALUES(?,?)", (job_id, str(exc)[:300]))
+                print(reason, file=sys.stderr)
+                failures += 1
+                break
             save_page(db, job, records, cursor)
             count += 1
             if count % 25 == 0:
                 print(f"pages committed this run: {count}", file=sys.stderr, flush=True)
-        if count >= args.max_pages:
+        if count + failures >= args.max_pages:
             break
-    return {"pages_committed": count}
+    return {"pages_committed": count, "failed_this_run": failures}
 
 
 def rows(db, state, limit):
+    if state in ("unresolved", "failed"):
+        # Snapshot identifiers before modifying attempts, never retry a row twice in one pass.
+        queue = db.execute("""SELECT i.id FROM items i LEFT JOIN attempts a ON i.id=a.item
+                              WHERE state=? ORDER BY coalesce(a.turn,0), i.id LIMIT ?""",
+                           (state, limit)).fetchall()
+        for (item,) in queue:
+            yield db.execute("SELECT * FROM items WHERE id=?", (item,)).fetchone()
+        return
     last = 0
     while limit:
         batch = db.execute("SELECT * FROM items WHERE state=? AND id>? ORDER BY id LIMIT ?",
@@ -169,6 +192,8 @@ def process(db, args):
                     resolving or "429" in str(exc) or (exc.retry_after or 0) > 120):
                 raise CollectionError(f"{row['source']}/{row['uid']}: {exc}") from exc
             with db:
+                db.execute("""INSERT OR REPLACE INTO attempts(item,turn)
+                              SELECT ?,coalesce(max(turn),0)+1 FROM attempts""", (row["id"],))
                 db.execute("UPDATE items SET state=?,error=? WHERE id=?",
                            (failed_state, str(exc)[:300], row["id"]))
             failed += 1
@@ -191,20 +216,30 @@ def export(db, args):
         if args.state == "downloaded":
             condition += " AND sha256 NOT IN (SELECT sha256 FROM items WHERE state='admitted')"
         condition = f"id IN (SELECT min(id) FROM items WHERE {condition} GROUP BY {key})"
-    selected = db.execute(f"SELECT * FROM items WHERE {condition} ORDER BY id LIMIT :n",
-                          {"state": args.state, "n": args.limit})
+    selected = db.execute(f"SELECT * FROM items WHERE ({condition}) AND id>:after ORDER BY id LIMIT :n",
+                          {"state": args.state, "n": args.limit, "after": args.after_id})
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    count = 0
+    count = failed = 0
+    last = args.after_id
     with args.output.open("x", encoding="utf-8", newline="\n") as stream:
         for row in selected:
+            last = row["id"]
+            path = None
+            if row["state"] in ("downloaded", "admitted"):
+                try:
+                    path = str(transfer.verified_path(row, args.workspace))
+                except (CollectionError, OSError, ValueError):
+                    failed += 1
+                    print(f"omitted invalid file: {row['source']}/{row['uid']}", file=sys.stderr)
+                    continue
             topics = db.execute("""SELECT label,query,profile FROM hits JOIN jobs ON jobs.id=hits.job
                                    WHERE item=? ORDER BY job""", (row["id"],))
             obj = {"record": json.loads(row["record"]), "topics": [dict(t) for t in topics],
                    "state": row["state"], "error": row["error"], "sha256": row["sha256"],
-                   "path": row["path"]}
+                   "path": path}
             stream.write(encode(obj) + "\n")
             count += 1
-    return {"exported": count}
+    return {"exported": count, "last_id": last, "failed_this_run": failed}
 
 
 def reviewed(db, args):
@@ -225,9 +260,9 @@ def reviewed(db, args):
                 if not row or encode(record) != row["record"] or entry["state"] != state:
                     raise CollectionError("unknown, changed or duplicate selection")
                 if admitting:
-                    if row["sha256"] != entry["sha256"] or row["path"] != entry["path"]:
+                    current = transfer.verified_path(row, args.workspace)
+                    if row["sha256"] != entry["sha256"] or str(current) != entry["path"]:
                         raise CollectionError("changed download selection")
-                    verify_file(row, args.workspace)
                     db.execute("UPDATE items SET state='admitted' WHERE id=?", (row["id"],))
                 else:
                     review = {
@@ -249,37 +284,24 @@ def reviewed(db, args):
     return {"admitted" if admitting else "approved": count}
 
 
-def verify_file(row, workspace):
-    path = Path(row["path"])
-    if not path.resolve().is_relative_to((workspace / "quarantine").resolve()) or not path.is_file():
-        raise CollectionError("missing or misplaced file")
-    receipt = json.loads(path.with_name(path.name + ".receipt.json").read_text(encoding="utf-8"))
-    review = json.loads(row["review"])
-    expected = {"allowed_hosts": ["archive.org"] if row["source"] == "ia" else review["allowed_hosts"],
-                "sha256": row["sha256"], "path": str(path), "bytes": path.stat().st_size,
-                "uid": row["uid"], "source_id": row["source"], "rights": review["rights"],
-                "access": review["access"], "territory": review["territory"],
-                "url": json.loads(row["record"])["download_url"]}
-    if (not isinstance(receipt, dict) or any(receipt.get(k) != v for k, v in expected.items())
-            or _file_sha256(path) != row["sha256"]):
-        raise CollectionError("file or receipt mismatch")
-
-
 def verify(db, args):
     checked = failed = 0
     for row in db.execute("SELECT * FROM items WHERE state IN ('downloaded','admitted')"):
         try:
-            verify_file(row, args.workspace)
+            transfer.verified_path(row, args.workspace)
         except (CollectionError, OSError, ValueError):
             failed += 1
             print(f"failed verification: {row['source']}/{row['uid']}", file=sys.stderr)
         checked += 1
+    if not checked:
+        print("no downloaded or admitted files to verify", file=sys.stderr)
     return {"checked": checked, "failed_this_run": failed}
 
 
 def status(db):
     counts = dict(db.execute("SELECT state,count(*) FROM items GROUP BY state"))
-    return {"records": sum(counts.values()), "states": counts,
+    return {"blocked_queries": db.execute("SELECT count(*) FROM job_errors").fetchone()[0],
+            "records": sum(counts.values()), "states": counts,
             "sources": dict(db.execute("SELECT source,count(*) FROM items GROUP BY source")),
             "edition_groups": db.execute("SELECT count(DISTINCT edition) FROM items").fetchone()[0],
             "unique_files": db.execute("SELECT count(DISTINCT sha256) FROM items").fetchone()[0],
@@ -317,6 +339,7 @@ def main(argv=None):
     p.add_argument("--state", default="ready", choices=("ready", "pending", "no_pdf", "unresolved",
                                                        "approved", "failed", "downloaded", "admitted", "all"))
     p.add_argument("--output", required=True, type=Path)
+    p.add_argument("--after-id", type=positive, default=0, help="resume after last_id from a previous export")
     p.add_argument("--unique", action="store_true", help="one candidate per edition group")
     p.add_argument("--limit", type=positive, default=100000)
     for name in ("admit", "approve"):
@@ -335,6 +358,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     commands = {"harvest": harvest, "resolve": process, "fetch": process, "approve": reviewed,
                 "admit": reviewed, "verify": verify, "export": export}
+    if args.command != "harvest" and not (args.workspace / "catalog.sqlite3").is_file():
+        parser.error("no catalog here; check --workspace or run harvest first")
+    if args.command == "harvest" and args.page_size > 100:
+        parser.error("--page-size must be between 1 and 100")
     try:
         with ExitStack() as stack:
             db = stack.enter_context(closing(connect(args.workspace)))
@@ -346,7 +373,7 @@ def main(argv=None):
                 lock.execute("BEGIN IMMEDIATE")
             result = commands[args.command](db, args) if args.command != "status" else {}
             print(encode({**status(db), **result}))
-            return 1 if result.get("failed_this_run") else 0
+            return 1 if result.get("failed_this_run") or result.get("checked") == 0 else 0
     except (CollectionError, OSError, ValueError, sqlite3.Error) as exc:
         parser.exit(2, f"bulk operation stopped: {exc}\n")
 

@@ -5,6 +5,15 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-12
+
+### Fixed
+
+- Include the reviewed public catalog in the wheel and verify installed report mode.
+- Relocate complete workspaces without editing signed-off download receipts.
+- Isolate bad queries, rotate limited retries and refresh missing PDF links.
+- Page exports by ID and flag missing workspaces, empty verification or invalid files.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

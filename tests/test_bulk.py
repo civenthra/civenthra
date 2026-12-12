@@ -126,3 +126,55 @@ def test_cross_source_edition_grouping_does_not_destroy_copies(cli, monkeypatch,
     with pytest.raises(SystemExit):
         cli(*args)
     assert cli(*args, "--allow-host", "books.example")["approved"] == 1
+
+
+def test_bad_query_isolated_and_resumable(cli, monkeypatch):
+    calls = []
+    def page(source, query, *_):
+        calls.append(query)
+        if query == "bad":
+            raise CollectionError("invalid metadata page")
+        return [sample(5)], None
+    monkeypatch.setattr(discovery, "page", page)
+    args = ["harvest", "--source", "ia", "--query", "bad", "--query", "good"]
+    assert cli(*args, code=1)["blocked_queries"] == 1
+    assert cli(*args)["records"] == 1
+    assert calls == ["bad", "good"]
+    monkeypatch.setattr(discovery, "page", lambda *a: ([sample(6)], None))
+    assert cli(*args)["blocked_queries"] == 0
+
+
+def test_retry_rotation_and_empty_verification(cli, monkeypatch):
+    monkeypatch.setattr(discovery, "page", lambda *a: ([sample(i) for i in range(3)], None))
+    cli("harvest", "--source", "ia", "--query", "test")
+    calls = []
+    def refuse(uid):
+        calls.append(uid)
+        raise CollectionError("unavailable")
+    monkeypatch.setattr(discovery, "resolve_ia", refuse)
+    cli("resolve", code=1)
+    for _ in range(3):
+        cli("resolve", "--retry", "--limit", 1, code=1)
+    assert calls == ["0", "1", "2"] * 2
+    assert cli("verify", code=1)["checked"] == 0
+
+
+def test_new_link_refresh_and_export_cursor(cli, monkeypatch, tmp_path):
+    def page(source, query, *_):
+        if query == "a":
+            return [sample(1)], None
+        return [sample(1, source), sample(2, source)], None
+    monkeypatch.setattr(discovery, "page", page)
+    args = ["harvest", "--source", "openalex"]
+    assert cli(*args, "--query", "a")["states"] == {"no_pdf": 1}
+    assert cli(*args, "--query", "b")["states"] == {"ready": 2}
+    a, b = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    result = cli("export", "--limit", 1, "--output", a)
+    cli("export", "--after-id", result["last_id"], "--limit", 1, "--output", b)
+    assert [json.loads(f.read_text(encoding="utf-8"))["record"]["uid"] for f in (a, b)] == ["1", "2"]
+
+
+def test_verify_missing_workspace_never_creates_empty_db(tmp_path):
+    with pytest.raises(SystemExit):
+        bulk.main(["--workspace", str(tmp_path / "missing"), "verify"])
+    assert not (tmp_path / "missing").exists()

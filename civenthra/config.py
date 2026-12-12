@@ -64,8 +64,12 @@ PER_BOOK_CAP  = int(cfg("per_book_cap", 2))     # 同一本书最多占几个名
 
 # ── 目录 ────────────────────────────────────────────────────────────────────
 INDEX_DIR  = ROOT / "index"
-CANON_FILE = ROOT / "canon" / "canon.json"
-SAFETY_REVIEW_FILE = ROOT / str(cfg("safety_review_file", "canon/safety-reviews.json"))
+# The wheel maps the reviewed source assets into the package namespace.
+_CANON_DIR = Path(__file__).resolve().parent / "canon"
+if not _CANON_DIR.is_dir():
+    _CANON_DIR = ROOT / "canon"
+CANON_FILE = _CANON_DIR / "canon.json"
+SAFETY_REVIEW_FILE = ROOT / str(cfg("safety_review_file", _CANON_DIR / "safety-reviews.json"))
 GRAPH_MODE = str(cfg("graph_mode", "evidence"))  # off / evidence / hybrid (pilot opt-in)
 AUTHORIZATION_FILE = Path(cfg("authorization_file", str(ROOT / "authorizations.local.json")))
 DEPLOYMENT_TERRITORY = str(cfg("deployment_territory", ""))
