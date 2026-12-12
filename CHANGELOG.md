@@ -5,6 +5,10 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+- Export private one-minute MP4 lessons with optional local FFmpeg, scenes, presenter overlay and narration.
+
 ## [0.7.0] - 2026-12-12
 
 - Create reviewed bilingual lessons from verified original sections using a local model.

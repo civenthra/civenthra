@@ -446,10 +446,9 @@ Start-Process staging/course01/index.html
 
 Keep the folder private and intact. It contains `index.html`, `lesson.json` with
 source excerpts, `captions.srt` and any attached media. Expand **Source** to
-read the current quotation. This produces a local playback folder, without uploading
-or encoding a single video.
+read the current quotation. The default output is a local playback folder.
 整个目录包含原文摘句、中英字幕及选用的媒体，请留在本机。在播放器展开“查阅原著”可看当前引文。
-程序不上传课程，也不合成单个成片。
+程序不上传课程。
 
 ### Optional local media / 可选本机媒体
 
@@ -469,3 +468,22 @@ Append these options to **build** only after configuring
 可选接入独立安装的 H3、已授权的预录数字人和本机旁白。H3 会留下六段任务的中间文件。
 按上述组件名、范围和文件摘要配置授权。请预先对齐一分钟的音画，检查实际播放效果。
 数字人视频静音，录音需在播放菜单中选取。未内置模型权重、克隆声音或自动对口型功能。
+
+### Local MP4 / 本机视频导出
+
+```powershell
+python -m civenthra.lesson demo --mp4 --output staging/video-demo
+Start-Process staging/video-demo/lesson.mp4
+```
+
+Add `--mp4` to either `demo` or `build`. Install FFmpeg with libass and
+libx264 on PATH and a Chinese font (Microsoft YaHei or a compatible fallback).
+The private 720p H.264 file includes burned-in subtitles, a short source label
+and optional presenter overlay. Only an approved WAV adds sound. Short clips
+hold their last frame and short recordings end in silence. Check line breaks,
+font coverage and timing before use. Keep the accompanying JSON for citations.
+
+在 demo 或 build 命令加上 `--mp4`，需安装含 libass 和 libx264 的 FFmpeg
+和中文字体。输出为 60 秒、24 帧每秒的横版视频，含双语字幕及简短出处。
+无场景素材时显示文字卡片，仅已授权的 WAV 提供声音。短片尾帧会停留，
+短录音末尾补静音。请检查字体、换行及音画同步，保留完整出处文件，仅在本机使用。

@@ -98,3 +98,36 @@ def test_failed_media(draft, tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         lesson.main(draft[1])
     assert not (tmp_path / "out").exists() and not list(tmp_path.rglob("partial"))
+
+
+def test_video_export(tmp_path, monkeypatch):
+    video = lesson.lesson_video
+    monkeypatch.setattr(video.shutil, "which", lambda name: "ffmpeg")
+    seen = []
+
+    def encode(cmd, cwd, check, timeout):
+        assert check and timeout and "overlay.ass" in cmd[cmd.index("-filter_complex")+1]
+        assert (cwd / "overlay.ass").read_text(encoding="utf8").count("Dialogue:") == 30
+        seen.append(cmd)
+        (cwd / "lesson.mp4").touch()
+
+    monkeypatch.setattr(video.subprocess, "run", encode)
+    dest = tmp_path / "course"
+    lesson.main(["demo", "--output", str(dest), "--mp4"])
+    assert (dest / "lesson.mp4").exists() and not (dest / "overlay.ass").exists()
+    assert "-i" not in seen[0]
+
+
+def test_missing_encoder(tmp_path, monkeypatch):
+    monkeypatch.setattr(lesson.lesson_video.shutil, "which", lambda name: None)
+    with pytest.raises(SystemExit):
+        lesson.main(["demo", "--output", str(tmp_path / "out"), "--mp4"])
+    assert not (tmp_path / "out").exists()
+
+
+def test_caption_literals():
+    data, _ = lesson.demo()
+    data["subject"] = "{\\pos(0,0)}\nDialogue:"
+    script = lesson.lesson_video.titles(data)
+    assert "\\pos(0,0)" not in script
+    assert sum(line.startswith("Dialogue:") for line in script.splitlines()) == 30

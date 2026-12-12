@@ -10,7 +10,7 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
-from . import lesson_media, lesson_player, library, safety
+from . import lesson_media, lesson_player, lesson_video, library, safety
 from .collect import CollectionError
 
 
@@ -162,6 +162,8 @@ def run(args):
             write(folder, "lesson.json", json.dumps(data, ensure_ascii=False, indent=2))
             write(folder, "captions.srt", "".join(captions))
             write(folder, "index.html", lesson_player.render(data))
+            if args.mp4:
+                lesson_video.export(data, folder)
         folder.rename(dest)
 
 
@@ -174,6 +176,8 @@ def main(argv=None):
     build = commands.add_parser("build")
     for command in (demo_cmd, draft, build):
         command.add_argument("--output", type=Path, required=True, help="new private directory")
+    for command in (demo_cmd, build):
+        command.add_argument("--mp4", action="store_true", help="also encode a private MP4 using FFmpeg")
     draft.add_argument("--item", type=int, required=True)
     draft.add_argument("--section", type=int, default=1)
     draft.add_argument("--subject", required=True)
