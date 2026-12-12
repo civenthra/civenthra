@@ -98,6 +98,7 @@ def _public_response(request, timeout):
     if not ips or any(not ip.is_global or ip.is_multicast for ip in ips):
         raise CollectionError("host does not resolve exclusively to public addresses")
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     connection = http.client.HTTPSConnection(host, timeout=timeout, context=context)
     try:
         for _, _, _, _, addr in addresses:

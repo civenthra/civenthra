@@ -168,6 +168,7 @@ def test_tls_connection_uses_verified_address_and_original_hostname(monkeypatch,
         check_hostname = True
 
         def wrap_socket(self, sock, *, server_hostname):
+            assert self.minimum_version == transfer.ssl.TLSVersion.TLSv1_2
             assert server_hostname == "archive.org"
             return sock
 
