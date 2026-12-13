@@ -156,3 +156,14 @@ civenthra/conversation.py
 tests/test_conversation.py
 civenthra/models.py
 tests/test_models.py
+WebChat.bat
+civenthra/web/LICENSE.txt
+civenthra/web/app.css
+civenthra/web/app.js
+civenthra/webchat.py
+frontend/app.tsx
+frontend/build.cjs
+frontend/package-lock.json
+frontend/package.json
+frontend/tsconfig.json
+tests/test_webchat.py

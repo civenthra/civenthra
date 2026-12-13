@@ -17,6 +17,14 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v1.3.2 Local Web chat preview
+
+After setup, double-click `WebChat.bat` on Windows or run `python -m civenthra.webchat` in your activated environment. The browser opens a random loopback port. Stop the process with Ctrl+C. Bundled React assets require no Node.js or CDN at runtime.
+
+Start with the offline sample, choose an indexed catalog via `--workspace` (default staging/bulk), or connect a trusted streaming llama.cpp-compatible server on 127.0.0.1. The local mode accepts a reviewed UTF-8 TXT or MD attachment up to 24 KB and 6000 characters. Servers may log requests. Attachment turns are excluded from follow-up context. Rendering supports headings, bold and code. No raw HTML.
+
+Manually saved questions and titles use plaintext browser sessionStorage, separate from desktop history. Clear them on shared devices. Education, journals, supplies and optional cloud chat remain in the desktop app. To rebuild the frontend run `npm --prefix frontend ci --ignore-scripts` and `npm --prefix frontend run build`. Commit source, lockfile, notices and generated assets together.
+
 ## v1.3.1 Conversation workspace
 
 Chat opens first. Use the sidebar to visit the five tools and the Chat tab to return. Select a mode beside the composer. Click a reference or open the upper-right drawer for sources and settings. Closing the drawer restores the sidebar in narrow windows. Search saved titles and double-click a session to reopen it.

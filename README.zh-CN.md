@@ -15,6 +15,15 @@
 
 **项目联系邮箱** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v1.3.2 本机 Web 对话工作台
+
+安装后在 Windows 双击 `WebChat.bat`，或在已激活的 Python 环境运行 `python -m civenthra.webchat`。浏览器自动打开本机随机端口。结束时在启动窗口按 Ctrl+C。已内置 React 页面，无需 Node.js 或外部 CDN。
+
+- 默认使用离线示例。点击建议问题、回车发送、追问“给我另一个例子”，点击章节标签核对出处。我的书库使用 staging/bulk，可通过 `--workspace` 指向其他已建索引目录。
+- 本机模型模式只连接 127.0.0.1 上支持流式回复的 llama.cpp 兼容服务。填写模型 ID 与端口。支持标题、粗体、行内代码与代码块，不执行 HTML。允许拖入一个 UTF-8 TXT 或 MD 文件（最多 24 KB、6000 字符），复核后发送。含附件的轮次不进入上文。服务可能记录输入，停止接收无法撤回已提交的请求。
+- 仅手动暂存标题与问题，使用浏览器 sessionStorage 明文存储，与桌面历史分开。共享设备请主动删除记录并关闭页面。教育制作、日志、物资、云端对话等仍使用 `EducationCenter.bat`。
+- 开发者重新构建时运行 `npm --prefix frontend ci --ignore-scripts` 和 `npm --prefix frontend run build`。同步提交源码、锁文件、许可和静态资源。
+
 ## v1.3.1 对话工作台
 
 启动即进入对话。左侧可打开书库、日志、物资、清单和助手；在其他页面点击“返回对话”即可回到当前会话。底部切换模式，右上角“原文与设置”可查看模型参数。点击引文展开右侧原文，窄窗口下收起原文即可恢复左栏。保存问题后可按标题搜索，双击打开。勾选“显示归档”后可用归档按钮恢复会话。

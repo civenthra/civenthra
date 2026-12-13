@@ -20,6 +20,13 @@
   "overrides": [],
   "public_assets": [
     {
+      "asset_id": "web-runtime-notices",
+      "asset_type": "software_license",
+      "paths": ["civenthra/web/LICENSE.txt", "civenthra/web/app.js"],
+      "status": "included_noncontent",
+      "basis": "Compiled UI code with MIT notices copied from locked React, React DOM and Scheduler packages by frontend/build.cjs. No user or catalog data."
+    },
+    {
       "asset_id": "catalog-metadata",
       "asset_type": "project_metadata",
       "paths": ["canon/canon.json", "canon/文明穹顶书目.md"],

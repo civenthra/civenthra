@@ -1,0 +1,235 @@
+import {useState,useRef,useEffect, Fragment} from 'react'
+import {createRoot} from 'react-dom/client'
+
+const paths = {
+  plus:'M12 5v14M5 12h14', up:'M12 20V4m-7 7 7-7 7 7', close:'M6 6l12 12M6 18 18 6',
+  side:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16',
+  pen:'M13 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11q2 0 2-2v-6M10 14l1-4 8-8 3 3-8 8z',
+  search:'M18 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 5 6',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  tune:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',
+  down:'m6 9 6 6 6-6', arrow:'M5 12h14m-6-6 6 6-6 6',
+  file:'M14 3H5v18h14V8zM14 3v6h5M9 13h6m-6 4h4',
+  chip:'M6 6h12v12H6zM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M10 10h4v4h-4z',
+  stop:'M6 6h12v12H6z', save:'M6 3h12v18l-6-4-6 4z',
+  copy:'M8 8h12v13H8zM4 16V3h12', trash:'M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3',
+  chat:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-5 3V6q0-2 1-2Z'
+}
+type SymbolName=keyof typeof paths
+function Icon({name}:{name:SymbolName}) {
+ return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>
+}
+function Planet(){
+ return <svg viewBox="0 0 64 64" width="38" height="38" aria-hidden="true">
+ <circle cx="32" cy="32" r="21" fill="currentColor"/><g transform="rotate(-28 32 32)" fill="none">
+ <path d="M12 27C-10 30-1 41 32 40S73 28 52 27" stroke="var(--paper)" strokeWidth="6"/>
+ <path d="M9 27C-10 30-1 41 32 40S73 28 55 27" stroke="currentColor" strokeWidth="3"/></g>
+ <path d="M42 7l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="var(--paper)"/></svg>
+}
+function Terrain(){
+ return <svg className="terrain" viewBox="0 0 1200 190" preserveAspectRatio="none" aria-hidden="true">
+ {Array.from({length:32},(_,i)=><path key={i} d={`M-20 ${30+i*6} C165 ${-35+i*10} 240 ${210-i*1.6} 485 ${155+i*3} S825 ${12+i*8} 970 ${83+i*4} S1130 ${-10+i*7} 1220 ${23+i*7}`}/>)}
+ </svg>
+}
+type Mode='demo'|'library'|'local'
+type Source=[string,string]
+type Turn={q:string,a:string,refs:Source[],error?:string,mode:Mode}
+type History={id:string,title:string,questions:string[]}
+type Draft={mode:Mode,question:string,model:string,port:string,history:Source[],attachment:string,topic:string,offset:number}
+const modes={demo:'离线示例',library:'我的书库',local:'本机模型'}
+const samples=['排队为什么是一种社会规范？','诊所是怎样安排等候顺序的？','有人插队时，大家会怎么做？']
+function inline(s:string){
+ return s.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((v,i)=>v.startsWith('**')?<strong key={i}>{v.slice(2,-2)}</strong>:v.startsWith('`')?<code key={i}>{v.slice(1,-1)}</code>:v)
+}
+function Markdown({text}:{text:string}){
+ return <div className="markdown">{text.split('```').map((part,n)=>n%2?<pre key={n}>{part}</pre>:
+ <Fragment key={n}>{part.split('\n').map((v,i)=>/^#{1,4} /.test(v)?<h3 key={i}>{inline(v.replace(/^#+ /,''))}</h3>:<div key={i}>{inline(v.replace(/^[-*] /,'• '))||' '}</div>)}</Fragment>)}</div>
+}
+function readSaved():History[]{
+ try{return JSON.parse(sessionStorage.getItem('civ.questions')||'[]')}catch{return []}
+}
+function App(){
+ const [dark,setDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
+ const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|''>('')
+ const [mode,setMode]=useState<Mode>('demo'),[model,setModel]=useState('local'),[port,setPort]=useState('8080')
+ const [history,setHistory]=useState<History[]>(readSaved),[filter,setFilter]=useState(''),[turns,setTurns]=useState<Turn[]>([])
+ const [q,setQ]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[carry,setCarry]=useState(false)
+ const [attachment,attach]=useState({name:'',text:''}),[review,setReview]=useState<Draft|null>(null)
+ const [refs,setRefs]=useState<Source[]>([]),[active,setActive]=useState(''),[drag,setDrag]=useState(false)
+ const input=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null),messages=useRef<HTMLDivElement>(null)
+ const current=useRef<AbortController|null>(null),composing=useRef(false),topic=useRef(''),offset=useRef(0),generation=useRef(0)
+ const tail=useRef<Source[]>([]),modal=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{const el=input.current!;el.style.height='auto';el.style.height=Math.min(180,el.scrollHeight)+'px'},[q])
+ useEffect(()=>{const el=messages.current;if(el)el.scrollTop=el.scrollHeight},[turns])
+ useEffect(()=>{if(review)modal.current?.showModal();else modal.current?.close()},[review])
+ useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(''),4500);return()=>clearTimeout(t)},[notice])
+ function cancel(){
+  if(current.current){current.current.abort();setTurns(list=>list.map((v,i)=>i===list.length-1?{...v,error:"已停止接收"}:v))}
+  current.current=null;setBusy(false)
+ }
+ function forget(){
+  generation.current++;setReview(null);setCarry(false);tail.current=[];topic.current='';offset.current=0
+  attach({name:'',text:''});setRefs([])
+ }
+ function reset(saved?:History){
+  cancel();forget();setActive(saved?.id||'');setPanel('');setQ('')
+  setTurns(saved?saved.questions.map(question=>({q:question,a:'仅保存了问题，请重新提问。',refs:[],mode})):[])
+  if(innerWidth<=820)setSide(false)
+  input.current?.focus()
+ }
+ function switchMode(next:Mode){
+  if(next===mode){if(innerWidth<=820)setSide(false);return}
+  forget();setMode(next);setPanel(next==='local'?'settings':'')
+  if(innerWidth<=820)setSide(false)
+ }
+ function persist(list:History[]){
+  try{sessionStorage.setItem('civ.questions',JSON.stringify(list));setHistory(list);return true}
+  catch{setNotice('浏览器存储不可用，请检查隐私设置');return false}
+ }
+ function save(){
+  if(!turns.length)return
+  const title=prompt('仅以明文保存标题与问题至当前标签页，关闭后失效。请勿保存敏感内容。',turns[0].q.slice(0,20))?.trim()
+  if(!title)return
+  const id=active||crypto.randomUUID()
+  if(persist([{id,title,questions:turns.map(t=>t.q)},...history.filter(h=>h.id!==id)])){setActive(id);setNotice('问题已暂存至当前标签页')}
+ }
+ async function loadFile(f?:File){
+  if(!f||busy||review)return
+  if(!/\.(txt|md)$/i.test(f.name)||f.size>24000)return setNotice('仅支持 24 KB 内的 UTF-8 TXT 或 Markdown 文件')
+  switchMode('local')
+  const version=++generation.current
+  try{
+   const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
+   if(version!==generation.current)return
+   if(!text.trim()||text.includes('\0')||text.length>6000)throw Error()
+   attach({name:f.name,text});setNotice('已加入本机模型草稿，尚未发送')
+  }catch{setNotice('请使用 6000 字以内的 UTF-8 纯文本')}
+ }
+ function submit(){
+  if(!q.trim()||busy||review)return
+  const draft={mode,question:q.trim(),model:model.trim(),port,history:carry?tail.current.slice(-3):[],
+    attachment:attachment.text,topic:topic.current,offset:offset.current}
+  if(mode==='local')setReview(draft)
+  else void send(draft)
+ }
+ async function send(d:Draft){
+  const controller=new AbortController()
+  current.current=controller;setBusy(true);setQ('');setReview(null);generation.current++
+  const t:Turn={q:d.question,a:'',refs:[],mode:d.mode}
+  const old=turns
+  function update(){if(current.current===controller)setTurns([...old,{...t}])}
+  update()
+  try{
+   const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json',
+    'X-Civenthra-Token':document.querySelector<HTMLMetaElement>('meta[name="token"]')!.content},
+    body:JSON.stringify({...d,confirmed:d.mode==='local'}),signal:controller.signal})
+   if(!r.ok||!r.body)throw Error('请求失败，请检查配置或刷新页面。')
+   const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
+   let buf='',done=false
+   while(!done){
+    const chunk=await reader.read()
+    if(current.current!==controller)return
+    if(chunk.done)break
+    buf+=chunk.value
+    const lines=buf.split('\n');buf=lines.pop()!
+    for(const line of lines){
+     if(!line.trim())continue
+     const e=JSON.parse(line)
+     if(e.error)throw Error(e.error)
+     if(e.text)t.a+=e.text
+     if(e.sources){
+      t.refs=e.sources
+      offset.current=e.offset||0
+      topic.current=e.topic||d.question
+     }
+     if(e.done)done=true
+    }
+    update()
+   }
+   if(!done)throw Error('连接中断，回答可能不完整。')
+   if(d.mode==='local'&&carry&&!d.attachment)tail.current=[...d.history,[d.question,t.a] as Source].slice(-3)
+   if(d.attachment){attach({name:'',text:''});tail.current=[]}
+   if(!t.a&&!t.refs.length)t.a='没有找到匹配原文，请更换关键词。'
+  }catch(err){
+   if(controller.signal.aborted)return
+   t.error=err instanceof Error?err.message:'请求失败'
+  }finally{
+
+   if(current.current===controller){update();current.current=null;setBusy(false)}
+  }
+ }
+ const home=!turns.length
+ return <div className={'app '+(dark?'dark ':'')+(side?'expanded ':'')+(home?'home':'')}
+ onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(e.relatedTarget===null)setDrag(false)}}
+ onDrop={e=>{e.preventDefault();setDrag(false);void loadFile(e.dataTransfer.files[0])}}>
+ {side&&<><button className="scrim" aria-label="关闭侧栏" onClick={()=>setSide(false)}/>
+ <aside>
+ <div className="brand"><Planet/>文明穹顶<button title="收起侧栏" onClick={()=>setSide(false)}><Icon name="side"/></button></div>
+ <button className="new" onClick={()=>reset()}><Icon name="pen"/>新建对话<kbd>＋</kbd></button>
+ <label className="search"><Icon name="search"/><input aria-label="搜索会话" placeholder="搜索历史会话" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
+ <small>工作空间</small>
+ {(['demo','library','local'] as Mode[]).map((m,i)=><button key={m} disabled={busy} className={'nav '+(mode===m?'active':'')} onClick={()=>switchMode(m)}>
+ <Icon name={(['chat','book','chip'] as SymbolName[])[i]}/>{modes[m]}{mode===m&&<i/>}</button>)}
+ <small>本页暂存的问题</small>
+ <div className="history">{history.filter(h=>h.title.toLowerCase().includes(filter.toLowerCase())).map(h=><div className={active===h.id?'active':''} key={h.id}>
+ <button onClick={()=>reset(h)}>{h.title}</button><button title="删除" onClick={()=>{if(confirm('从浏览器删除这组问题？')&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
+ {!history.length&&<p>关闭标签页后清除</p>}</div>
+ <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>模型设置</button>
+ <div className="foot">CIVENTHRA <span>v1.3.2</span></div></aside></>}
+ <main>
+ <header>{!side&&<button title="打开侧栏" onClick={()=>setSide(true)}><Icon name="side"/></button>}
+ <strong>{home?'新对话':turns[0].q}</strong><div className="spacer"/>
+ <span className="badge"><i/>{mode==='local'?'本机回环':'离线模式'}</span>
+ {!home&&<button title="保存问题" disabled={busy} onClick={save}><Icon name="save"/></button>}
+ <button title="切换主题" onClick={()=>setDark(!dark)}><Icon name={dark?'sun':'moon'}/></button>
+ <button title="模型设置" onClick={()=>setPanel(panel==='settings'?'':'settings')}><Icon name="tune"/></button>
+ </header>
+ {home?<><Terrain/><div className="hero"><div className="mark"><Planet/></div><h1>今天想探索什么？</h1>
+ <p>{mode==='demo'?'从一段原文开始，试试离线对话。':mode==='library'?'检索已入库的原著，逐条核对出处。':'连接本机模型，发送前逐次确认。'}</p></div></>:
+ <section className="thread" ref={messages}>{turns.map((t,i)=><article key={i}>
+ <div className="question">{t.q}</div>
+ <div className="by"><Planet/>{t.mode==='local'?'模型生成 · 未经核实':t.mode==='demo'?'原创示例':'书库原文'}</div>
+ {t.mode==='local'?<Markdown text={t.a}/>:t.a&&<p>{t.a}</p>}
+ {t.refs.map(([label,text],j)=><div key={j}><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('sources')}}><Icon name="book"/>{label}<Icon name="arrow"/></button></div>)}
+ {busy&&i===turns.length-1&&<span className="pulse">●</span>}
+ {t.error&&<p className="error">{t.error}</p>}
+ {!busy&&<div className="actions"><button title="复制内容" onClick={async()=>{try{await navigator.clipboard.writeText(t.a||t.refs.map(x=>x.join('\n')).join('\n'));setNotice('已复制')}catch{setNotice('请手动选择复制')}}}><Icon name="copy"/></button>
+ <button onClick={()=>{setQ(t.q);input.current?.focus()}}>重新编辑</button></div>}
+ </article>)}</section>}
+ <div className="dock">
+ <div className="compose">
+ {attachment.name&&<button className="cite" onClick={()=>attach({name:'',text:''})}><Icon name="file"/>{attachment.name}<Icon name="close"/></button>}
+ <textarea rows={2} aria-label="输入问题" placeholder={mode==='local'?'向本机模型提问，或拖入文本文件…':mode==='demo'?'输入你的问题，试试「排队为什么是一种社会规范？」':'输入书库检索词…'}
+ value={q} ref={input} maxLength={1000} onChange={e=>setQ(e.target.value)}
+ onCompositionStart={()=>composing.current=true} onCompositionEnd={()=>composing.current=false}
+ onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!composing.current&&e.keyCode!==229){e.preventDefault();submit()}}}/>
+ <div className="tools">
+ <input hidden type="file" accept=".txt,.md" ref={file} onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value=''}}/>
+ <button title="加入本机模型草稿 · TXT / MD" disabled={busy} onClick={()=>file.current?.click()}><Icon name="plus"/></button>
+ <label className="mode"><Icon name={mode==='local'?'chip':'book'}/>{modes[mode]}<Icon name="down"/>
+ <select aria-label="对话模式" disabled={busy} value={mode} onChange={e=>switchMode(e.target.value as Mode)}>{Object.entries(modes).map(([key,v])=><option key={key} value={key}>{v}</option>)}</select></label>
+ <div className="spacer"/><button className="send" disabled={!busy&&!q.trim()} aria-label={busy?'停止':'发送'} onClick={busy?cancel:submit}><Icon name={busy?'stop':'up'}/></button>
+ </div></div>
+ {home&&mode==='demo'&&<div className="examples">{['理解社会规范','换个生活场景','观察插队现象'].map((label,i)=><button key={i} onClick={()=>{setQ(samples[i]);input.current?.focus()}}>{label}<Icon name="arrow"/></button>)}</div>}
+ </div>
+ <footer>{mode==='local'?'仅连接本机服务 · 请核对生成内容':'本机检索 · 不调用模型'}　·　Shift + Enter 换行</footer>
+ </main>
+ {panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
+ {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p></article>):<fieldset disabled={busy}>
+ <small>本机 · llama.cpp</small>
+ <label>模型 ID<input value={model} maxLength={128} onChange={e=>{setModel(e.target.value);tail.current=[];setCarry(false)}}/></label>
+ <label>端口<input value={port} inputMode="numeric" onChange={e=>{setPort(e.target.value);tail.current=[];setCarry(false)}}/></label>
+ <label><input type="checkbox" checked={carry} onChange={e=>{tail.current=[];setCarry(e.target.checked)}}/> 携带最近三轮本机上文</label>
+ <p>仅访问 127.0.0.1。切换模式或修改设置会清空上文。含附件的轮次不会加入上文。</p>
+ <button className="new" onClick={()=>{switchMode('local');setPanel('')}}>使用本机模型</button></fieldset>}</section>}
+ {drag&&<div className="drop">松开以加入本机草稿 · TXT / MD</div>}
+ {notice&&<div className="toast" role="status">{notice}</div>}
+ <dialog ref={modal} onCancel={()=>setReview(null)}>{review&&<><h2>核对本次发送内容</h2>
+ <p>127.0.0.1:{review.port} · {review.model}　仅使用可信服务，服务可能记录输入。</p>
+ <pre>{[...review.history.flat(),review.question,review.attachment].filter(Boolean).join('\n\n')}</pre>
+ <div className="tools"><button onClick={()=>setReview(null)}>取消</button><button className="new" onClick={()=>void send(review)}>确认发送一次</button></div></>}</dialog>
+ </div>
+}
+createRoot(document.getElementById('root')!).render(<App/>)
