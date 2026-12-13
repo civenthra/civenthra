@@ -15,6 +15,7 @@ const paths = {
   chip:'M6 6h12v12H6zM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M10 10h4v4h-4z',
   stop:'M6 6h12v12H6z', save:'M6 3h12v18l-6-4-6 4z',
   copy:'M8 8h12v13H8zM4 16V3h12', trash:'M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3',
+  school:'M2 9 12 4 22 9 12 14Z M6 11V17Q12 21 18 17V11 M22 9V16',
   graph:'M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm14 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM10 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 7l8 4m-6 7 6-4M6 9l1 7',
   team:'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 20v-1q0-5 8-5t8 5v1M18 5q5 3 0 6M20 15q3 1 3 5',
   chat:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-5 3V6q0-2 1-2Z'
@@ -171,9 +172,109 @@ function MemoryPanel({source,close}:{source?:Source,close:()=>void}){
  </>}
  </section>
 }
+type Evidence={quote:string,offset:number}
+const lessonFields={goal:'学习目标',explanation:'课程讲解',question:'思考问题',review:'复习计划'}
+type Revision=Record<keyof typeof lessonFields,string>
+type Course=Revision&{title:string,label:string,fingerprint:string,outline:string[],completed:number[],version:number,
+ exercises:(Evidence&{prompt:string,answer:string})[]}
+
+function Classroom({close}:{close:()=>void}){
+ const [course,setCourse]=useState<Course|null>(null),[draft,edit]=useState<Revision|null>(null)
+ const [book,setBook]=useState(''),[chapter,setChapter]=useState('1')
+ const [source,setSource]=useState({item:0,section:1})
+ const [query,ask]=useState(''),[match,found]=useState<Evidence|null>(null)
+ const [index,select]=useState(0),[answer,fill]=useState(''),[correct,mark]=useState<boolean|null>(null)
+ const [busy,setBusy]=useState(false),[error,fail]=useState(''),[message,notify]=useState('')
+ const panel=useRef<HTMLElement>(null)
+ function top(){panel.current?.scrollTo(0,0);fail('');notify('')}
+ function choose(i:number){select(i);fill('');mark(null);fail('');notify('')}
+ function evidence(e:Evidence){
+  return <blockquote>{e.quote}<cite>{course?.label} · 第 {e.offset+1} 字起</cite></blockquote>
+ }
+ async function request(op:'open'|'ask'|'edit'|'answer'|'reset',origin=source){
+  if(busy)return
+  fail('');notify('');setBusy(true)
+  const ref={...origin,fingerprint:course?.fingerprint}
+  const body=op==='open'?{op,...origin}:op==='ask'?{op,...ref,query:query.trim()}:
+   {op,...ref,version:course?.version,confirmed:true,...(op==='edit'?draft:op==='answer'?{index,answer:answer.trim()}:{})}
+  try{
+   const res=await fetch('/api/classroom',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',
+    'X-Civenthra-Token':document.querySelector<HTMLMetaElement>('meta[name="token"]')!.content},body:JSON.stringify(body)})
+   const data=await res.json()
+   if(!res.ok)throw Error(data.error||'请重新打开章节核对进度。')
+   if(op==='ask'){found(data);return}
+   setCourse(data)
+   if(op==='answer'){mark(data.correct);return}
+   top();edit(null)
+   if(op==='edit'){notify('已保存课程修订');return}
+   setSource(origin);ask('');found(null)
+   const next=data.exercises.findIndex((_:unknown,i:number)=>!data.completed.includes(i))
+   choose(Math.max(0,next))
+   if(op==='reset')notify('已清除进度与修订')
+  }catch(err){
+   fail(err instanceof Error?err.message:'无法连接本机课堂，请重新打开章节。')
+   panel.current?.scrollTo(0,0)
+  }finally{setBusy(false)}
+ }
+ const exercise=course?.exercises[index]
+ return <section className="panel knowledge classroom" ref={panel} aria-label="互动课堂">
+ <header><Icon name="school"/><strong>互动课堂</strong><div className="spacer"/>
+ <span>{course?'已完成 '+course.completed.length+' / '+course.exercises.length:'本机离线'}</span>
+ <button aria-label="关闭" onClick={close}><Icon name="close"/></button></header>
+ {error&&<p className="error" role="alert">{error}</p>}
+ {message&&<div role="status">{message}</div>}
+ <fieldset disabled={busy}>
+ {!course?<><div className="class-start">
+ <Icon name="school"/><h2>为什么我们会排队？</h2>
+ <p>从日常观察读懂社会规范，再用原文填空检验理解。</p>
+ <button className="new" onClick={()=>void request('open',{item:0,section:1})}>开始示例课<Icon name="arrow"/></button>
+ </div>
+ <form onSubmit={e=>{e.preventDefault();void request('open',{item:Number(book),section:Number(chapter)})}}>
+ <h3>从我的书库学习</h3>
+ <p>填写已入库并建立索引的书号和章节号。再次打开同一章即可续学。</p>
+ <div className="class-row"><label>书号<input type="number" min="1" required placeholder="例如 12" value={book} onChange={e=>setBook(e.target.value)}/></label>
+ <label>章节号<input type="number" min="1" required value={chapter} onChange={e=>setChapter(e.target.value)}/></label></div>
+ <button className="new" type="submit">打开章节</button></form></>:draft?
+ <form onSubmit={e=>{e.preventDefault();void request('edit')}}>
+ <h2>编辑课程</h2>
+ {(Object.keys(lessonFields) as (keyof Revision)[]).map(k=><label key={k}>{lessonFields[k]}
+ <textarea aria-label={lessonFields[k]} required rows={k==='explanation'?6:2} value={draft[k]} maxLength={k==='explanation'?4000:500}
+ onChange={e=>edit({...draft,[k]:e.target.value})}/></label>)}
+ <p>确认后修订以明文保存在本机。原文、练习及依据保持不变。</p>
+ <div className="graph-bar"><button type="button" onClick={()=>{edit(null);top()}}>取消</button>
+ <button type="submit" className="new">确认保存</button></div></form>:
+ <><div className="graph-bar"><button onClick={()=>{setCourse(null);top()}}>切换章节</button><div className="spacer"/>
+ <button onClick={()=>{const {goal,question,explanation,review}=course;edit({goal,question,explanation,review});top()}}><Icon name="pen"/>编辑课程</button></div>
+ <h2>{course.title}</h2><p>{course.label}</p>
+ <h3>学习目标</h3><div>{course.goal}</div>
+ <details><summary>课程大纲</summary><ol>{course.outline.map((s,i)=><li key={i}>{s}</li>)}</ol></details>
+ <h3>课程讲解</h3><div>{course.explanation}</div>
+ <h3>思考问题</h3><div>{course.question}</div>
+ <form className="class-row" onSubmit={e=>{e.preventDefault();void request('ask')}}>
+ <input aria-label="追问关键词" required maxLength={80} placeholder="在本章追问关键词" value={query} onChange={e=>{ask(e.target.value);found(null)}}/>
+ <button className="new" type="submit" disabled={!query.trim()}>查原文</button></form>
+ {match&&evidence(match)}
+ {exercise&&<div className="class-quiz">
+ <div className="graph-bar"><strong>原文填空</strong><div className="spacer"/>{course.exercises.map((_,i)=>
+ <button key={i} aria-pressed={i===index} className={i===index?'active':''} aria-label={'第 '+(i+1)+' 题'}
+ onClick={()=>choose(i)}>{course.completed.includes(i)?'✓ ':''}{i+1}</button>)}</div>
+ <div>{exercise.prompt}</div>
+ <form className="class-row" onSubmit={e=>{e.preventDefault();void request('answer')}}>
+ <input required aria-label="填空答案" maxLength={500} placeholder="填写原文中的词句" value={answer} onChange={e=>{fill(e.target.value);mark(null)}}/>
+ <button className="new" type="submit" disabled={!answer.trim()}>提交答案</button></form>
+ <p>提交后仅在本机以明文记录答对的题号。</p>
+ {correct!==null&&<div role="status">{correct?'回答正确':'请对照原文再试一次'}{evidence(exercise)}</div>}
+ {index+1<course.exercises.length&&<button onClick={()=>choose(index+1)}>下一题<Icon name="arrow"/></button>}
+ </div>}
+ <h3>复习计划</h3><div>{course.review}</div>
+ {course.version>0&&<button className="class-reset" onClick={()=>{if(confirm('清除本章的答题进度与课程修订？此操作无法撤销。'))void request('reset')}}>
+ <Icon name="trash"/>清除进度与修订</button>}</>}
+ </fieldset>
+ </section>
+}
 function App(){
  const [dark,setDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
- const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|'memory'|''>('')
+ const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|'classroom'|'memory'|''>('')
  const [mode,setMode]=useState<Mode>('demo'),[model,setModel]=useState('local'),[port,setPort]=useState('8080')
  const [selected,setSelected]=useState<Role[]>(roleOrder),[source,setSource]=useState('demo'),[budget,setBudget]=useState(4)
  const [history,setHistory]=useState<History[]>(readSaved),[filter,setFilter]=useState(''),[turns,setTurns]=useState<Turn[]>([])
@@ -330,13 +431,14 @@ function App(){
  <small>工作空间</small>
  {(['demo','library','local','tools','roles'] as Mode[]).map((m,i)=><button key={m} disabled={busy} className={'nav '+(mode===m?'active':'')} onClick={()=>switchMode(m)}>
  <Icon name={(['chat','book','chip','tune','team'] as SymbolName[])[i]}/>{modes[m]}{mode===m&&<i/>}</button>)}
+ <button className={'nav '+(panel==='classroom'?'active':'')} onClick={()=>{setPanel('classroom');if(innerWidth<=820)setSide(false)}}><Icon name="school"/>互动课堂</button>
  <button className={'nav '+(panel==='memory'?'active':'')} onClick={()=>{setRefs([]);setPanel('memory');if(innerWidth<=820)setSide(false)}}><Icon name="graph"/>知识图谱</button>
  <small>本页暂存的问题</small>
  <div className="history">{history.filter(h=>h.title.toLowerCase().includes(filter.toLowerCase())).map(h=><div className={active===h.id?'active':''} key={h.id}>
  <button onClick={()=>reset(h)}>{h.title}</button><button title="删除" onClick={()=>{if(confirm('从浏览器删除这组问题？')&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
  {!history.length&&<p>关闭标签页后清除</p>}</div>
  <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>模型设置</button>
- <div className="foot">CIVENTHRA <span>v1.6.0</span></div></aside></>}
+ <div className="foot">CIVENTHRA <span>v1.7.0</span></div></aside></>}
  <main>
  <header>{!side&&<button title="打开侧栏" onClick={()=>setSide(true)}><Icon name="side"/></button>}
  <strong>{home?'新对话':turns[0].q}</strong><div className="spacer"/>
@@ -403,7 +505,7 @@ function App(){
  </div>
  <footer>{mode==='roles'?'本机模型 · 重试计入上限':mode==='tools'?'仅执行指定工具 · 联网默认关闭':mode==='local'?'仅连接本机服务 · 请核对生成内容':'本机检索 · 不调用模型'}　·　Shift + Enter 换行</footer>
  </main>
- {panel==='memory'?<MemoryPanel source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
+ {panel==='classroom'?<Classroom close={()=>setPanel('')}/>:panel==='memory'?<MemoryPanel source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
  {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('memory')}}><Icon name="graph"/>记入图谱</button></article>):<fieldset disabled={busy}>
  <small>本机 · llama.cpp</small>
  <label>模型 ID<input value={model} maxLength={128} onChange={e=>{setModel(e.target.value);tail.current=[];setCarry(false)}}/></label>
