@@ -5,6 +5,10 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-13
+
+- Add an optional local React workspace with offline source navigation, reviewed text attachments, streaming local chat and light/dark themes.
+
 ## [1.3.1] - 2026-12-13
 
 - Open directly in Chat with sidebar navigation, a bottom mode picker and a collapsible source panel.

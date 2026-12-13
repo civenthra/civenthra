@@ -23,6 +23,14 @@ separately and must follow their original terms.
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | Optional local inference runtime | MIT | Install separately; model weights retain their own terms. |
 | Qwen-family models | Optional local language and embedding models | Model-specific terms | Do not bundle weights; record the exact model revision and license before redistribution or deployment. |
 
+## Offline web interface
+
+The browser bundle includes [React, React DOM and Scheduler](https://github.com/facebook/react)
+under the MIT license. See [the bundled notices](civenthra/web/LICENSE.txt) for
+their versions, copyrights and full license terms. The build uses TypeScript,
+esbuild and type declarations pinned in [the npm lockfile](frontend/package-lock.json).
+These development tools are unnecessary for running the packaged interface.
+
 ## Public catalog sources
 
 `civenthra/public_sources.json` links to third-party catalog and policy

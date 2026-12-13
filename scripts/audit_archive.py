@@ -22,6 +22,8 @@ PACKAGE_TEXT_NAMES = {"LICENSE"}
 def member_kind(pure: PurePosixPath) -> str | None:
     if not pure.parts:
         return None
+    if str(pure) in {"civenthra/web/app.js", "civenthra/web/app.css", "civenthra/web/LICENSE.txt"}:
+        return "package"
     if pure.parts[0] == "civenthra":
         if pure.suffix.lower() in PACKAGE_TEXT_SUFFIXES or pure.name in PACKAGE_TEXT_NAMES:
             return "package"
