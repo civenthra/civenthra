@@ -160,10 +160,14 @@ WebChat.bat
 civenthra/web/LICENSE.txt
 civenthra/web/app.css
 civenthra/web/app.js
+civenthra/catalog_tools.py
+civenthra/study_tools.py
 civenthra/webchat.py
 frontend/app.tsx
 frontend/build.cjs
 frontend/package-lock.json
 frontend/package.json
 frontend/tsconfig.json
+tests/test_catalog_tools.py
+tests/test_study_tools.py
 tests/test_webchat.py

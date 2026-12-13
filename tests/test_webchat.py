@@ -118,3 +118,49 @@ def test_only_bundled_assets(serve):
     for path in ("/app.js", "/app.css"):
         assert serve(path)[0] == 200
     assert serve("/LICENSE.txt")[0] == 404
+
+
+def test_tool_confirmation(serve, monkeypatch, tmp_path):
+    from civenthra import study_tools
+    calls = []
+    plan = dict(action="search", title="搜索", summary="一条")
+    monkeypatch.setattr(study_tools, "plan", lambda q, w: dict(plan))
+    monkeypatch.setattr(study_tools, "execute", lambda p, w: calls.append(p) or {"summary": "完成"})
+    headers = token(serve)
+    assert serve("/api/tools", {"question": "搜索书库 月球"})[0] == 403
+
+    def post(code=200, **body):
+        status, _, raw = serve("/api/tools", body, **headers)
+        assert status == code
+        return json.loads(raw)
+
+    def preview():
+        return post(question="搜索书库 月球")["ticket"]
+
+    ticket = preview()
+    post(400, ticket=ticket, confirmed=1)
+    post(400, ticket=ticket, confirmed=True, action="translate")
+    post(ticket=ticket, confirmed=False)
+    post(400, ticket=ticket, confirmed=True)
+    ticket = preview()
+    plan["summary"] = "两条"
+    post(400, ticket=ticket, confirmed=True)
+    assert not calls and not list(tmp_path.iterdir())
+    ticket = preview()
+    assert post(ticket=ticket, confirmed=True)["summary"] == "完成"
+    post(400, ticket=ticket, confirmed=True)
+    assert calls == [plan]
+
+
+def test_tools_expire_and_default_offline(tmp_path, monkeypatch):
+    session = webchat.ToolSession(tmp_path, False)
+    question = {"question": "采集目录 光学"}
+    assert "--allow-catalog" in session.request(question)["summary"]
+    enabled = webchat.ToolSession(tmp_path, True)
+    ticket = enabled.request(question)["ticket"]
+    with pytest.raises(ValueError, match="过期"):
+        session.request({"ticket": ticket, "confirmed": True})
+    monkeypatch.setattr(webchat.time, "monotonic", lambda: float("inf"))
+    with pytest.raises(ValueError, match="过期"):
+        enabled.request({"ticket": ticket, "confirmed": True})
+    assert not list(tmp_path.iterdir())

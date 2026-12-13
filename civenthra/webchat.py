@@ -6,6 +6,7 @@ import http.client
 import json
 import sqlite3
 import time
+import threading
 import webbrowser
 from contextlib import closing
 from http.server import ThreadingHTTPServer
@@ -169,7 +170,7 @@ class Handler(serve.Handler):
             if not self.headers.get(serve.TOKEN_HEADER, "").isascii():
                 return self._json({"error": "invalid session token"}, 403)
             self._validate_request(True)
-            if self.path != "/api/chat":
+            if self.path not in ("/api/chat", "/api/tools"):
                 return self._json({"error": "Not found"}, 404)
             self._require_content_type("application/json")
             body = json.loads(self._body(serve.MAX_JSON_BODY).decode())
@@ -182,6 +183,14 @@ class Handler(serve.Handler):
         if not self.expensive_slots.acquire(blocking=False):
             return self._json({"error": "正在处理其他请求，请稍后重试"}, 429)
         try:
+            if self.path == "/api/tools":
+                try:
+                    result = self.server.tools.request(body)
+                except ValueError as exc:
+                    return self._json({"error": str(exc)}, 400)
+                except Exception:
+                    return self._json({"error": "工具执行失败，请检查工作区和服务状态，重新预览后再试"}, 500)
+                return self._json(result)
             self.send_response(200)
             self._common_headers()
             self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -205,11 +214,61 @@ class Handler(serve.Handler):
             self.expensive_slots.release()
 
 
-def server(workspace, port=0):
+class ToolSession:
+    """Keep short-lived approvals in this server only. Never trust a client plan."""
+
+    def __init__(self, workspace, allow_catalog):
+        self.workspace = workspace
+        self.allow_catalog = allow_catalog
+        self.pending = {}
+        self.lock = threading.Lock()
+
+    def request(self, body):
+        from . import catalog_tools, study_tools
+
+        if not self.lock.acquire(blocking=False):
+            raise ValueError("另一个工具正在运行，请稍后重试")
+        try:
+            now = time.monotonic()
+            self.pending = {k: v for k, v in self.pending.items() if v[0] > now}
+            if set(body) == {"question"}:
+                question = body["question"]
+                if not isinstance(question, str) or not 0 < len(question.strip()) <= 256:
+                    raise ValueError("请输入 1 至 256 个字符")
+                for module in (study_tools, catalog_tools):
+                    plan = module.plan(question.strip(), self.workspace)
+                    if plan is None:
+                        continue
+                    if module is catalog_tools and not self.allow_catalog:
+                        return {"summary": plan["summary"] + "\n当前禁用联网。请用 --allow-catalog 启动后重新预览。"}
+                    if len(self.pending) >= 32:
+                        self.pending.pop(next(iter(self.pending)))
+                    ticket = new_session_token()
+                    self.pending[ticket] = now + 300, module, question.strip(), plan
+                    return {"ticket": ticket, "summary": plan["title"] + "\n" + plan["summary"]}
+                raise ValueError("请使用搜索书库、翻译、导出原文、采集目录或下载已复核书目")
+            if (set(body) != {"ticket", "confirmed"} or type(body["confirmed"]) is not bool
+                    or not isinstance(body["ticket"], str)):
+                raise ValueError("确认格式错误")
+            entry = self.pending.pop(body["ticket"], None)
+            if not entry:
+                raise ValueError("确认已使用或过期，请重新预览")
+            if not body["confirmed"]:
+                return {"summary": "已取消，未执行工具。"}
+            _, module, question, plan = entry
+            if module.plan(question, self.workspace) != plan:
+                raise ValueError("范围或权限已变化，请重新预览")
+            return {"summary": module.execute(plan, self.workspace)["summary"]}
+        finally:
+            self.lock.release()
+
+
+def server(workspace, port=0, allow_catalog=False):
     class Session(Handler):
         session_token = new_session_token()
     instance = ThreadingHTTPServer(("127.0.0.1", port), Session)
     instance.workspace = workspace
+    instance.tools = ToolSession(workspace, allow_catalog)
     return instance
 
 
@@ -218,10 +277,11 @@ def main(argv=None):
     parser.add_argument("--workspace", type=Path, default=Path("staging/bulk"))
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--allow-catalog", action="store_true", help="Allow reviewed public catalog network tasks")
     args = parser.parse_args(argv)
     if not 0 <= args.port <= 65535:
         parser.error("invalid port")
-    with airgap.guard(), server(args.workspace, args.port) as app:
+    with airgap.guard(), server(args.workspace, args.port, args.allow_catalog) as app:
         url = f"http://127.0.0.1:{app.server_port}/"
         print(url, flush=True)
         if not args.no_browser:

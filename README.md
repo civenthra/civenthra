@@ -17,6 +17,13 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v1.4.0 Reviewed tools preview
+
+Open WebChat and select **对话工具**. Use the exact Chinese patterns below. Check the scope, destination and cost, then cancel or approve once within five minutes. Closing the tab does not stop a running task.
+
+- Try `搜索书库 月球` for up to three excerpts. Replace 1 in `翻译 #1`, `导出原文 #1` or `导出译文 #1` with an indexed book ID. Translation requires permission and a trusted local model named `local` at 127.0.0.1:8080. Repeat to resume. JSONL exports under `exports/` require hard links.
+- Network tools default off. Run `python -m civenthra.webchat --allow-catalog` to enable `采集目录 光学` (up to ten OpenAlex records, API quota may apply). Follow the manual rights review guide before `下载已复核书目` or `重试已复核下载`. Check queue state before retrying. Files stay in quarantine until separate admission and indexing.
+
 ## v1.3.2 Local Web chat preview
 
 After setup, double-click `WebChat.bat` on Windows or run `python -m civenthra.webchat` in your activated environment. The browser opens a random loopback port. Stop the process with Ctrl+C. Bundled React assets require no Node.js or CDN at runtime.
