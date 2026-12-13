@@ -154,3 +154,5 @@ AGENTS.md
 .agents/skills/civenthra-roadmap/agents/openai.yaml
 civenthra/conversation.py
 tests/test_conversation.py
+civenthra/models.py
+tests/test_models.py

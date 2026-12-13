@@ -5,6 +5,10 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
+- Add reviewed free-form chat with local llama.cpp-compatible servers and separately enabled single-turn DeepSeek requests. No automatic fallback.
+
 ## [1.2.0] - 2026-12-13
 
 - Preview Chinese follow-up retrieval, reference navigation and opt-in local question history.

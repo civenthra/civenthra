@@ -17,15 +17,23 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
-## v1.2.0 Chinese conversation preview
+## v1.3.0 Model chat preview
+
+In Chat, choose the right-hand mode. Offline retrieval is the default. For free-form replies choose local llama.cpp, enter the model ID and port (default 8080), then review the messages before sending. The local OpenAI-compatible endpoint uses 127.0.0.1 and /v1/chat/completions. Optional context retains at most three turns after enabling it. Switching models or clearing the toggle resets context. Generated answers are unverified and do not use tools or read files.
+
+Optional [DeepSeek](https://api-docs.deepseek.com/) appears only with `CIVENTHRA_ENABLE_DEEPSEEK=1` at startup. Provide `DEEPSEEK_API_KEY` securely via the environment, never in chat or tracked files. Supply a supported model ID. Only the reviewed current question, system prompt and request settings are sent. Remove sensitive information first. Providers may log inputs and charge fees. Stop cannot retract requests. Unset the enable flag and restart to disable. No automatic retries or cloud fallback. Check credentials, port, model and context size before retrying manually.
+
+Chat settings do not change translation, quote selection or lesson configuration. Tested with a loopback HTTP fixture and mocked cloud responses only.
+
+## Offline retrieval
 
 After setup, run `python -m civenthra.center`, open **对话 Chat**, ask “Why queue?” then “Another example”. Select a reference to view its excerpt. Turn off the sample to query the indexed catalog selected in Learn. Save before switching sessions or sources. Only explicitly saved titles and questions persist in plaintext. Reopen to search again.
 
-Follow-ups use simple rules to rotate retrieved passages. A single match may repeat. Optional local quote selection requires per-turn review. Stop ignores late results but cannot retract a sent request. Free-form generation and full English parity remain future work.
+Follow-ups use simple rules to rotate retrieved passages. A single match may repeat. Optional local quote selection requires per-turn review. Stop ignores late results but cannot retract a sent request. Full English parity remains future work.
 
 ## Product roadmap · 中文优先，逐步覆盖联合国六种正式语文
 
-The v1.2.0 preview starts the first milestone below. Remaining capabilities are planned. We will complete Simplified Chinese workflows first and maintain existing English features. After Chinese usability testing, we will validate full English parity. French, Russian, Spanish and Arabic will follow one at a time, in an order determined by user demand and validation capacity. Six-language support is a goal.
+The v1.3.0 preview includes optional model chat. Remaining capabilities are planned. We will complete Simplified Chinese workflows first and maintain existing English features. After Chinese usability testing, we will validate full English parity. French, Russian, Spanish and Arabic will follow one at a time, in an order determined by user demand and validation capacity. Six-language support is a goal.
 
 | Milestones | Planned outcomes |
 |---|---|

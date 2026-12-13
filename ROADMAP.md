@@ -2,7 +2,7 @@
 
 2026 年 12 月 13 日修订 · 基线 v1.1.0 · [中文首页](README.zh-CN.md) · [English](README.md) · [执行规则](AGENT.md)
 
-**Status.** v1.2.0 adds an experimental Chinese conversation tab to the v1.1.0 baseline. User trials, IME coverage and later milestones remain open. Deliver the complete Simplified Chinese experience first, preserve existing English paths, then validate English parity before adding French, Russian, Spanish and Arabic. Offline operation, explicit permissions and verifiable sources apply across languages.
+**Status.** v1.3.0 adds optional local and cloud chat to the v1.2.0 conversation preview. User trials, IME coverage and later milestones remain open. Deliver the complete Simplified Chinese experience first, preserve existing English paths, then validate English parity before adding French, Russian, Spanish and Arabic. Offline operation, explicit permissions and verifiable sources apply across languages.
 
 ## 一、建设目标与现状
 
@@ -48,6 +48,10 @@
 | v1.8 教育媒体 | 在现有课程导出上接通本地 H3、授权预录数字人、语音、字幕与视频。单独评估经授权的日志转写 | 用获准测试材料验证六段共 60 秒的音画、字幕和出处。缺模型时可导出图文课，授权过期即停用对应素材。模拟测试和真实生成分列 |
 | v1.9 完全断网演练 | 离线安装包、模型与资料清单、可移动介质更新、校验、备份、恢复、版本回滚 | 干净机器物理断网安装，持续 72 小时完成核心任务，核查外联记录；模拟磁盘不足、坏包和中断，从副本恢复并比对摘要 |
 | v2.0 中文离线工作台 | 整合知识、课堂、日志、物资与日常指导，交付中文安装、迁移、卸载、隐私和故障排查手册 | 通过中文体验验收和断网演练，发布可复现安装包、硬件需求、已知限制和恢复记录；保留旧数据迁移与回退路径 |
+
+### v1.3 试用范围
+
+已实现离线检索、本机兼容服务与可选 DeepSeek 对话模式。仅通过本机模拟服务及云端模拟测试。真实模型验收、价格估算、其他提供商与各任务独立模型设置仍待完成。
 
 ### v1.2 首轮实施顺序
 
