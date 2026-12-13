@@ -5,6 +5,10 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-13
+
+- Add local journal and video references, supply history and daily checklists alongside Learn.
+
 ## [0.9.0] - 2026-12-13
 
 - Launch local library, translation, cited answers and lesson exports from a bilingual desktop window.

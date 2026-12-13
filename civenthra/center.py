@@ -48,14 +48,24 @@ def window(root):
     root.option_add("*Font", font)
     bar = tk.Frame(root, bg=ink, padx=24, pady=17)
     bar.pack(fill="x")
-    tk.Label(bar, bg=ink, fg="white", text="文明穹顶    /    Education Center",
+    tk.Label(bar, bg=ink, fg="white", text="文明穹顶    /    Offline Workspace",
              font=(font[0], -23, "bold")).pack(side="left")
     status = tk.StringVar(value="本机就绪  ·  Ready")
     tk.Label(bar, bg=ink, fg="#9ce4cd", textvariable=status).pack(side="right")
-    panel = tk.Frame(root, bg="white", padx=18, pady=14)
-    panel.pack(side="left", fill="y", padx=(18, 9), pady=18)
-    right = tk.Frame(root, bg="white", padx=18, pady=14)
-    right.pack(side="right", fill="both", expand=True, padx=(9, 18), pady=18)
+    from .workspace import pages
+    tabs = ttk.Notebook(root)
+    tabs.pack(fill="both", expand=True)
+    learn = tk.Frame(tabs, bg="#eef3f5")
+    tabs.add(learn, text="   教育 Learn   ")
+    try:
+        import sqlite3
+        pages(tabs, Path.home() / ".civenthra" / "private")
+    except (OSError, sqlite3.Error) as error:
+        messagebox.showerror("Private workspace unavailable", str(error))
+    panel = tk.Frame(learn, bg="white", padx=18, pady=14)
+    panel.pack(side="left", fill="y", padx=(18, 9), pady=9)
+    right = tk.Frame(learn, bg="white", padx=18, pady=14)
+    right.pack(side="right", fill="both", expand=True, padx=(9, 18), pady=9)
     Path("staging/education").mkdir(parents=True, exist_ok=True)
     pool = ThreadPoolExecutor(max_workers=1)
     busy = False

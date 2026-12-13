@@ -89,6 +89,12 @@ Start-Process staging/queue/index.html
 
 可选视频导出需安装 FFmpeg（libass、libx264）及中文字体。加上 `--mp4` 可同时生成一分钟本机视频，示例默认无声。
 
+### 离线工作台
+
+安装后双击 Windows 版 `EducationCenter.bat` 或运行 `python -m civenthra.center`。教育页保留书库和课程。日志页可写笔记、检索、关联本机 MP4、MOV 或 WebM，并交给默认程序播放。视频只保存路径，移动原件会使链接失效。物资页按名称和单位记录每次盘点，低于自定下限时提示。日常页按日期保存四项生活与学习清单。
+
+日志、物资与清单以明文保存在用户主目录 `.civenthra/private/workspace.sqlite3`，不进入模型或书库。请使用受保护的本机账户，检查系统同步设置，退出后单独备份目录与视频原件。此桌面原型不提供生命保障决策。
+
 ### 离线教育中心
 
 安装后在 Windows 双击 `EducationCenter.bat`，或在已激活的环境运行 `python -m civenthra.center`。需要带 Tk 的 Python。

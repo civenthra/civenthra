@@ -162,3 +162,5 @@ Desktop.ini
 **/lesson.json
 **/captions.srt
 !/tests/test_center.py
+!/tests/test_workspace.py
+.civenthra/
