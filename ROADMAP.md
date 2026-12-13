@@ -2,7 +2,7 @@
 
 2026 年 12 月 13 日修订 · 基线 v1.1.0 · [中文首页](README.zh-CN.md) · [English](README.md) · [执行规则](AGENT.md)
 
-**Status.** v1.1.0 is the released desktop prototype. All later milestones below are proposals, without fixed dates. Deliver the complete Simplified Chinese experience first, preserve existing English paths, then validate English parity before adding French, Russian, Spanish and Arabic. Offline operation, explicit permissions and verifiable sources apply across languages.
+**Status.** v1.2.0 adds an experimental Chinese conversation tab to the v1.1.0 baseline. User trials, IME coverage and later milestones remain open. Deliver the complete Simplified Chinese experience first, preserve existing English paths, then validate English parity before adding French, Russian, Spanish and Arabic. Offline operation, explicit permissions and verifiable sources apply across languages.
 
 ## 一、建设目标与现状
 
@@ -50,6 +50,8 @@
 | v2.0 中文离线工作台 | 整合知识、课堂、日志、物资与日常指导，交付中文安装、迁移、卸载、隐私和故障排查手册 | 通过中文体验验收和断网演练，发布可复现安装包、硬件需求、已知限制和恢复记录；保留旧数据迁移与回退路径 |
 
 ### v1.2 首轮实施顺序
+
+v1.2.0 已开放试用。已验证示例追问、引用摘录、会话隔离和保存问题后重开。追问仅支持有限规则，停止接收不保证终止已发送请求。中文输入法候选、真实模型质量和用户试用待验证。验收前保留原入口。
 
 1. **建立基准。** 盘点现有五个页签及命令，固定一套合成书库、日志、库存和课程样例。录下当前任务步骤、失败路径和耗时，在同一台机器复测。
 2. **先做垂直样例。** 新建会话，输入“排队为什么是一种社会规范？”，右侧显示合成章节和逐字引文，继续问“给我另一个例子”。无模型时只展示命中段落，禁止伪造对话结果。
