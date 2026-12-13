@@ -198,3 +198,41 @@ def test_role_http_isolation(serve, monkeypatch):
     assert final["status"] == "done" and len(final["results"]) == len(requests) == 2
     assert not final.get("ticket")
     assert all(r.port == 8080 and r.model == "local" for r in requests)
+
+
+def test_private_graph_http(serve, tmp_path, monkeypatch):
+    headers = token(serve)
+    path = "/api/memory"
+    assert serve(path, {"op": "list"})[0] == 403
+    assert serve(path, **headers)[0] == 404
+
+    def post(code=200, **body):
+        status, response_headers, raw = serve(path, body, **headers)
+        assert status == code
+        assert response_headers["Cache-Control"] == "no-store"
+        return json.loads(raw)
+
+    item = dict(left="排队观察笔记", leftType="书籍", relation="举例说明", right="私人概念甲",
+                rightType="概念", label="原创示例 § 1", quote="先到先服务")
+    post(400, op="save", item=item, confirmed=False)
+    assert not post(op="list")["items"] and not list(tmp_path.iterdir())
+    saved, = post(op="save", confirmed=True, item=item)["items"]
+    assert post(op="export")["items"] == [saved]
+    sent = []
+
+    def model(request):
+        sent.append(request.preview())
+        yield "仅使用问题"
+
+    monkeypatch.setattr(webchat, "stream", model)
+    status, _, data = serve("/api/chat", dict(mode="local", question="排队", confirmed=True,
+                                               model="local", port=8080), **headers)
+    assert status == 200 and len(sent) == 1 and item["right"] not in sent[0]
+    assert item["right"] not in str(list(webchat.events(dict(mode="demo", question="排队"), tmp_path)))
+    changed, = post(op="save", confirmed=True, item=dict(saved, right="私人概念乙"))["items"]
+    post(400, op="delete", confirmed=True, id=saved["id"], version=saved["version"])
+    assert post(op="rebuild")["items"] == [changed]
+    post(op="delete", confirmed=True, id=changed["id"], version=changed["version"])
+    for op in ("list", "rebuild", "export"):
+        snapshot = post(op=op)
+        assert snapshot["items"] == [] and snapshot["nodes"] == snapshot["links"] == 0

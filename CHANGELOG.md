@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-13
+
+- Connect typed nodes with user-confirmed source labels and excerpts in a separate local database.
+- Search, edit, delete, rebuild and export the personal graph without adding it to model prompts.
+
 ## [1.5.0] - 2026-12-13
 
 - Preview one excerpt and confirm individual local research, translation, review and teaching steps.
