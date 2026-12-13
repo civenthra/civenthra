@@ -161,3 +161,4 @@ Desktop.ini
 **/draft.json
 **/lesson.json
 **/captions.srt
+!/tests/test_center.py

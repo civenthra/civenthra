@@ -141,3 +141,6 @@ tests/test_lesson_player.py
 civenthra/lesson_media.py
 tests/test_lesson_media.py
 civenthra/lesson_video.py
+EducationCenter.bat
+civenthra/center.py
+tests/test_center.py

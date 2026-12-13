@@ -89,6 +89,11 @@ Start-Process staging/queue/index.html
 
 可选视频导出需安装 FFmpeg（libass、libx264）及中文字体。加上 `--mp4` 可同时生成一分钟本机视频，示例默认无声。
 
+### 离线教育中心
+
+安装后在 Windows 双击 `EducationCenter.bat`，或在已激活的环境运行 `python -m civenthra.center`。需要带 Tk 的 Python。
+点击“播放示例”即可体验，勾选 MP4 另需 FFmpeg。选择含 catalog.sqlite3 的已入库目录，每次索引最多 10 本，书目显示前 50 本，检索和原文问答覆盖整个索引。输入书号可翻译或起草课程，本机模型端口为 8080。译文按相同模型和目标语言导出为 JSONL。请在输出目录编辑 draft.json，审阅后选择该文件制作课程。输出保存在当前工作目录的 staging/education 下。
+
 ### 2. 查看来源并采集一小批书目
 
 在项目文件夹内运行：
