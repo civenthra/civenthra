@@ -5,6 +5,10 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-13
+
+- Open directly in Chat with sidebar navigation, a bottom mode picker and a collapsible source panel.
+
 ## [1.3.0] - 2026-12-13
 
 - Add reviewed free-form chat with local llama.cpp-compatible servers and separately enabled single-turn DeepSeek requests. No automatic fallback.
