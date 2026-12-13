@@ -97,6 +97,12 @@ Start-Process staging/queue/index.html
 
 Add `--mp4` for a silent one-minute demo video. Requires FFmpeg with libass and libx264 plus a Chinese font.
 
+### Offline workspace
+
+After installation, run `python -m civenthra.center` or double-click `EducationCenter.bat` on Windows. Learn keeps the existing library and lessons. Journal saves searchable notes and local MP4, MOV or WebM references for playback in the default application. Moving a video breaks its link. Supplies keeps count history by name and unit and highlights quantities below your threshold. Daily tracks four routine tasks by date.
+
+These records are plaintext in `~/.civenthra/private/workspace.sqlite3`. They stay outside the model and library. Secure your account, check folder sync settings and back up the folder and original videos separately after closing the app. This desktop prototype cannot make life-support decisions.
+
 ### Offline education center
 
 After setup, double-click `EducationCenter.bat` on Windows or run `python -m civenthra.center` in the activated environment. Requires Python with Tk.
