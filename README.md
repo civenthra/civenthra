@@ -17,6 +17,12 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v1.5.0 Collaborative reading preview
+
+In WebChat, set a trusted local streaming model ID and port, then select **协作研读**. Try **排队为什么是一种社会规范？** with the demo, or search an indexed library. Preview one excerpt without a model. To generate results, choose one or more roles and approve each local call separately. The model must follow JSON instructions.
+
+Research and translation read the excerpt independently. Review can also see their completed outputs. Teaching receives only the question, excerpt and any review. All use the same model. Failed calls count toward the 1–4 attempt limit. Retry within budget. A mismatched quotation or reported conflict stops the task for human review. Matching text does not establish accuracy. Approvals expire after five minutes. Local services may log inputs.
+
 ## v1.4.0 Reviewed tools preview
 
 Open WebChat and select **对话工具**. Use the exact Chinese patterns below. Check the scope, destination and cost, then cancel or approve once within five minutes. Closing the tab does not stop a running task.

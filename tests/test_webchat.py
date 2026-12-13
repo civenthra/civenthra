@@ -164,3 +164,37 @@ def test_tools_expire_and_default_offline(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="过期"):
         enabled.request({"ticket": ticket, "confirmed": True})
     assert not list(tmp_path.iterdir())
+
+
+def test_role_http_isolation(serve, monkeypatch):
+    requests = []
+
+    def model(request):
+        requests.append(request)
+        yield json.dumps(dict(text="先到先服务", quote="排队", conflict=False), ensure_ascii=False)
+
+    monkeypatch.setattr(webchat, "stream", model)
+    start = dict(question="排队", source="demo", roles=["research", "check"],
+                 budget=2, model="local", port=8080)
+    headers = token(serve)
+    assert serve("/api/roles", start)[0] == 403
+
+    def post(body, code=200):
+        status, _, data = serve("/api/roles", body, **headers)
+        assert status == code
+        return json.loads(data)
+
+    preview = post(start)
+    assert preview["status"] == "preview" and preview["used"] == 0
+    assert preview["sources"] and not requests
+    step = dict(ticket=preview["ticket"], confirmed=True)
+    post(dict(step, model="other"), 400)
+    assert not requests
+    first = post(step)
+    assert first["next"] == "check" and first["used"] == 1
+    post(step, 400)
+    assert len(requests) == 1
+    final = post(dict(ticket=first["ticket"], confirmed=True))
+    assert final["status"] == "done" and len(final["results"]) == len(requests) == 2
+    assert not final.get("ticket")
+    assert all(r.port == 8080 and r.model == "local" for r in requests)

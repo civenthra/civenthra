@@ -170,5 +170,6 @@ Desktop.ini
 
 node_modules/
 !/tests/test_catalog_tools.py
+!/tests/test_roles.py
 !/tests/test_study_tools.py
 !/tests/test_webchat.py
