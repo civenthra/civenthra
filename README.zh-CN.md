@@ -87,6 +87,8 @@ python -m venv .venv
 Start-Process staging/queue/index.html
 ```
 
+可选视频导出需安装 FFmpeg（libass、libx264）及中文字体。加上 `--mp4` 可同时生成一分钟本机视频，示例默认无声。
+
 ### 2. 查看来源并采集一小批书目
 
 在项目文件夹内运行：

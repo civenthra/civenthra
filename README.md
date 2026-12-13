@@ -95,6 +95,8 @@ Play an original bilingual example offline without a model or catalog. [Build fr
 Start-Process staging/queue/index.html
 ```
 
+Add `--mp4` for a silent one-minute demo video. Requires FFmpeg with libass and libx264 plus a Chinese font.
+
 ### 2. List sources and collect a small catalog sample
 
 Run these commands from the project folder:
