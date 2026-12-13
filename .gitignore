@@ -166,3 +166,4 @@ Desktop.ini
 .civenthra/
 !/tests/test_assistant.py
 !/tests/test_conversation.py
+!/tests/test_models.py

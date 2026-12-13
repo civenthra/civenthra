@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-from . import assistant, safety
+from . import assistant, safety, models
 from .collect import CollectionError
 from .textutil import tokenize
 
@@ -106,8 +106,8 @@ def page(tabs, store, folder, pool):
                             relief="flat", bg="#f3f7f8", fg=ink, spacing3=5)
 
     left = column("会话  /  Sessions", "left", 190)
-    right = column("原文  /  Sources", "right", 275)
-    center = column("离线对话  /  Chat", "left", 0)
+    right = column("模式与原文  /  Sources", "right", 275)
+    center = column("对话  /  Chat", "left", 0)
     listing = tk.Listbox(left, exportselection=False, relief="flat", selectbackground=teal)
     chat = text(center, 10)
     entry = text(center, 3)
@@ -137,6 +137,7 @@ def page(tabs, store, folder, pool):
             if tag != "sel":
                 chat.tag_delete(tag)
         state.clear()
+        carry.set(False)
         state.update(key=key, title=title, questions=questions or [], rows=(), query="", offset=0)
         for prior in state["questions"]:
             state["query"] = topic(prior, state["query"])
@@ -145,7 +146,7 @@ def page(tabs, store, folder, pool):
               "从问题开始\n\n试问「排队为什么是一种社会规范？」\n再问「给我另一个例子」。\n\n"
               "默认使用原创示例。取消右侧示例选项可检索教育页所选书库。")
         write(evidence, "点击对话中的引文编号，查看对应章节摘录。\n\nClick a reference to locate its excerpt.")
-        status.set(("已打开 · " + title if key else "临时会话 · 未保存") + "  |  Offline")
+        status.set(("已打开 · " + title if key else "临时会话 · 未保存") + "  |  " + mode.get())
         entry.focus_set()
 
     def save():
@@ -221,6 +222,59 @@ def page(tabs, store, folder, pool):
             done(result)
         poll()
 
+    def switch(*_):
+        stop()
+        state.update(turns=[], rows=(), last="", query="", offset=0)
+        write(evidence, "切换服务或模型已清空待发送上下文。历史记录不会自动转发。")
+        status.set(mode.get() + " · 已重置上下文")
+        carry.set(False)
+        context.configure(state="normal" if mode.get() == models.LOCAL else "disabled")
+
+    def review_chat(q, retry):
+        provider = mode.get()
+        model_id = (cloud_alias if provider == models.CLOUD else local_alias).get().strip()
+        turns = state.get("turns", [])
+        if retry and turns and turns[-1][0] == q:
+            turns = turns[:-1]
+        try:
+            request = models.prepare(provider, model_id, port.get(), q, turns if carry.get() else ())
+        except ValueError as error:
+            messagebox.showerror("无法发送", str(error))
+            return
+        dialog = tk.Toplevel(frame)
+        dialog.title("本次请求 · 核对目的地和全部消息")
+        dialog.geometry("730x530")
+        dialog.transient(frame.winfo_toplevel())
+        dialog.grab_set()
+        cloud = provider == models.CLOUD
+        warning = ("云端请求可能计费，金额未知。请先移除个人信息。仅发送当前问题与系统提示。"
+                   if cloud else "本机服务可能记录输入。仅使用可信服务。")
+        tk.Label(dialog, text=f"{request.destination}\n{request.model} · 输出上限 1024 tokens\n{warning}",
+                 wraplength=680, fg="#943514" if cloud else teal).pack(pady=8)
+        view = text(dialog, 12)
+        view.pack(fill="both", expand=True)
+        write(view, request.preview())
+
+        def confirm():
+            dialog.destroy()
+            if not retry:
+                state["questions"].append(q)
+                entry.delete("1.0", "end")
+            if len(state["questions"]) == 1 and not retry:
+                write(chat, "")
+            state.update(last=q, rows=())
+            append("我   " + q)
+            write(evidence, f"{provider}\n{model_id}\n\n模型生成内容未核实。要核对来源，请切换到离线查书。")
+
+            def received(reply):
+                state["turns"] = (turns + [(q, reply)])[-3:] if not cloud and carry.get() else []
+                append(f"{model_id} · 模型生成，未经核实\n{reply}")
+            run(models.generate, received, request)
+        controls = row(dialog)
+        button(controls, "确认发送至云端一次" if cloud else "确认本机发送一次", confirm, True)
+        button(controls, "取消", dialog.destroy)
+        dialog.bind("<Escape>", lambda event: dialog.destroy())
+
     def ask(event=None, retry=False):
         if state.get("token"):
             return "break"
@@ -231,6 +285,9 @@ def page(tabs, store, folder, pool):
         decision = safety.assess(q, [])
         if not decision["allowed"]:
             append(decision["notice"])
+            return "break"
+        if mode.get() != models.SEARCH:
+            review_chat(q, retry)
             return "break"
         previous = state["query"]
         query = topic(q, previous)
@@ -289,6 +346,30 @@ def page(tabs, store, folder, pool):
     listing.pack(fill="both", expand=True)
     listing.bind("<Double-Button-1>", lambda e: manage("open"))
     term.trace_add("write", refresh)
+    mode = tk.StringVar(value=models.SEARCH)
+    local_alias = tk.StringVar(value="local")
+    cloud_alias = tk.StringVar()
+    port = tk.StringVar(value="8080")
+    carry = tk.BooleanVar()
+    choices = [models.SEARCH, models.LOCAL]
+    if models.cloud_enabled():
+        choices.append(models.CLOUD)
+    picker = ttk.Combobox(right, values=choices, textvariable=mode, state="readonly")
+    picker.pack(fill="x", pady=5)
+    for label, variable in [("本机模型 ID", local_alias), ("本机端口", port)]:
+        line = row(right)
+        tk.Label(line, text=label, bg="white").pack(side="left")
+        ttk.Entry(line, textvariable=variable, width=14).pack(side="right")
+    if models.cloud_enabled():
+        line = row(right)
+        tk.Label(line, text="云端模型 ID", bg="white").pack(side="left")
+        ttk.Entry(line, textvariable=cloud_alias, width=14).pack(side="right")
+    context = tk.Checkbutton(right, text="附带本机上文（最多三轮）", variable=carry,
+                             bg="white", state="disabled", command=lambda: state.update(turns=[]))
+    context.pack(anchor="w")
+    for setting in (mode, local_alias, port, cloud_alias):
+        setting.trace_add("write", switch)
+    tk.Label(right, bg="white", text="下方仅用于查书选文 · 端口 8080", fg=teal).pack(anchor="w")
     tk.Checkbutton(right, text="原创示例 · 切换会清空临时对话", bg="white",
                    variable=sample, command=reset).pack(anchor="w", pady=6)
     model_bar = row(right)
