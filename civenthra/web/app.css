@@ -79,3 +79,15 @@ article .tools button:first-child,dialog .tools button:first-child{border-radius
 @media(max-width:820px){aside{position:fixed;inset:0 auto 0 0;overflow:auto}.scrim{display:block;position:fixed;inset:0;z-index:3;border-radius:0}.dock,article{width:calc(100% - 28px)}header{padding:10px}.home .dock{padding-bottom:2vh}.examples{gap:5px}.examples button{font-size:12px;padding:6px 9px}.examples svg{display:none}.hero p{font-size:13px}.compose{padding:12px}textarea{font-size:16px}.badge{font-size:11px}.home textarea{min-height:54px}}
 @media(max-height:590px){.home main{overflow:auto}.mark,.terrain,.examples{display:none}.home .dock{padding-bottom:5px}.hero p{margin:5px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.role-options,.role-options>div,.reading-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.role-options{margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.role-options>div{margin-right:auto}
+.role-options button{font-size:13px;border-radius:8px;padding:6px 10px;color:var(--muted)}
+.role-options button[aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:600;opacity:1}
+.role-output{border-left:2px solid var(--line);margin-top:16px;padding-left:14px}
+.role-output strong,.reading-meta strong{color:var(--accent);font-size:14px}
+.role-output p,.reading p{margin:4px 0}
+.reading{margin-top:16px;background:var(--rail);border-radius:16px;padding:14px 16px;font-size:14px}
+.reading-meta{justify-content:space-between;color:var(--muted);font-size:13px}
+.reading .tools{margin-top:12px}
+@media(max-width:540px){.role-options>div{width:100%;gap:3px}.role-options button{flex:1;padding:6px 4px}.reading{padding:12px}}

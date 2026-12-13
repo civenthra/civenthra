@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
+- Preview one excerpt and confirm individual local research, translation, review and teaching steps.
+- Restrict handoffs, count retries against a per-task budget and stop for human review on citation conflicts.
+
 ## [1.4.0] - 2026-12-13
 
 - Preview and confirm Chinese tool requests for local search, resumable translation and JSONL export.
