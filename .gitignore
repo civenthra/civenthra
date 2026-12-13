@@ -164,3 +164,4 @@ Desktop.ini
 !/tests/test_center.py
 !/tests/test_workspace.py
 .civenthra/
+!/tests/test_assistant.py

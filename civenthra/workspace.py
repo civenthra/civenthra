@@ -219,3 +219,4 @@ def pages(tabs, folder):
         tk.Label(daily, text=detail + "\n" + hint, justify="left", bg="white",
                  fg="#314c61").pack(anchor="w", padx=24)
     change(0)
+    return store

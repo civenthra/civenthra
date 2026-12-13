@@ -97,11 +97,17 @@ Start-Process staging/queue/index.html
 
 Add `--mp4` for a silent one-minute demo video. Requires FFmpeg with libass and libx264 plus a Chinese font.
 
+### Local assistant
+
+In Assistant, enter a question, choose sources and click Preview. No model is needed for preview. Filter journal text and supply names separately from the question. A blank filter shows up to three recent notes and four counts, low first. The question retrieves up to three original passages from the catalog selected in Learn. Excerpts are limited to 512 characters each. Select individual rows, enter your model alias, review the text and confirm once.
+
+Only the question, selected text and model request parameters go to the llama.cpp-compatible service at `127.0.0.1:8080`. No video, attachment path or source label is added. Review personal details inside text. Use a trusted local server because it may log inputs. Clear cannot retract a sent request. The assistant returns at most three verified quotes and cannot modify records or prescribe actions.
+
 ### Offline workspace
 
 After installation, run `python -m civenthra.center` or double-click `EducationCenter.bat` on Windows. Learn keeps the existing library and lessons. Journal saves searchable notes and local MP4, MOV or WebM references for playback in the default application. Moving a video breaks its link. Supplies keeps count history by name and unit and highlights quantities below your threshold. Daily tracks four routine tasks by date.
 
-These records are plaintext in `~/.civenthra/private/workspace.sqlite3`. They stay outside the model and library. Secure your account, check folder sync settings and back up the folder and original videos separately after closing the app. This desktop prototype cannot make life-support decisions.
+These records are plaintext in `~/.civenthra/private/workspace.sqlite3`. They stay outside the library. Model access is opt-in for each question. Secure your account, check folder sync settings and back up the folder and original videos separately after closing the app. This desktop prototype cannot make life-support decisions.
 
 ### Offline education center
 
