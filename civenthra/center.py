@@ -55,7 +55,7 @@ def window(root):
     pool = ThreadPoolExecutor(max_workers=1)
     workspace = tk.StringVar(value=str(Path("staging/bulk").resolve()))
     from .workspace import pages
-    from . import assistant
+    from . import assistant, conversation
     tabs = ttk.Notebook(root)
     tabs.pack(fill="both", expand=True)
     learn = tk.Frame(tabs, bg="#eef3f5")
@@ -64,6 +64,7 @@ def window(root):
         import sqlite3
         store = pages(tabs, Path.home() / ".civenthra" / "private")
         assistant.page(tabs, store, workspace, pool)
+        conversation.page(tabs, store, workspace, pool)
     except (OSError, sqlite3.Error) as error:
         messagebox.showerror("Private workspace unavailable", str(error))
     panel = tk.Frame(learn, bg="white", padx=18, pady=14)

@@ -15,6 +15,27 @@ This repository contains source code, tests, synthetic examples, and safety
 boundaries. It does **not** distribute books, translations, model weights,
 indexes, voices, portraits, account data, or generated media.
 
+**Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
+
+## v1.2.0 Chinese conversation preview
+
+After setup, run `python -m civenthra.center`, open **对话 Chat**, ask “Why queue?” then “Another example”. Select a reference to view its excerpt. Turn off the sample to query the indexed catalog selected in Learn. Save before switching sessions or sources. Only explicitly saved titles and questions persist in plaintext. Reopen to search again.
+
+Follow-ups use simple rules to rotate retrieved passages. A single match may repeat. Optional local quote selection requires per-turn review. Stop ignores late results but cannot retract a sent request. Free-form generation and full English parity remain future work.
+
+## Product roadmap · 中文优先，逐步覆盖联合国六种正式语文
+
+The v1.2.0 preview starts the first milestone below. Remaining capabilities are planned. We will complete Simplified Chinese workflows first and maintain existing English features. After Chinese usability testing, we will validate full English parity. French, Russian, Spanish and Arabic will follow one at a time, in an order determined by user demand and validation capacity. Six-language support is a goal.
+
+| Milestones | Planned outcomes |
+|---|---|
+| v1.2–v1.4 | Conversation history, follow-up questions, a source panel, model settings and reviewed tool calls |
+| v1.5–v1.6 | Coordinated research and teaching roles, consent-based memory and a personal knowledge graph |
+| v1.7–v1.8 | Interactive lessons and reviewed media production |
+| v1.9–v2.0 | Disconnected installation, recovery drills and a validated Chinese offline workspace |
+
+[Detailed roadmap in Chinese](ROADMAP.md) · [Agent rules](AGENT.md) · [Codex skill](.agents/skills/civenthra-roadmap/SKILL.md)
+
 ## Start collecting catalogs and books
 
 You can start collection from this page. The collector runs on your computer

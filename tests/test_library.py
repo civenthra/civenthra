@@ -103,3 +103,13 @@ def test_search_legacy_schema_with_topic_provenance(catalog):
     hit = catalog("search", "solar")["hits"][0]
     assert hit["author"] == "" and hit["topics"] == ["test"]
     assert catalog("ask", "Solar", "--item", 99)["citations"] == []
+
+
+def test_conversation_uses_verified_original(catalog, tmp_path):
+    from civenthra.conversation import retrieve
+
+    label, quote = retrieve(tmp_path, "Lunar", 0)[0]
+    assert "§ 2" in label and "Lunar cycle" in quote
+    next(tmp_path.rglob("book.txt")).write_bytes(b"changed")
+    with pytest.raises(CollectionError):
+        retrieve(tmp_path, "Lunar", 0)

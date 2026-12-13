@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
+- Preview Chinese follow-up retrieval, reference navigation and opt-in local question history.
+- Document the six-language roadmap, contact address and contributor skill.
+
 ## [1.1.0] - 2026-12-13
 
 - Preview local notes, counts and library excerpts with explicit one-time selection for loopback quote retrieval.

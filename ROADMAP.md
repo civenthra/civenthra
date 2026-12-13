@@ -1,42 +1,102 @@
-# Roadmap / 路线图
+# 文明穹顶离线智能工作台建设规划
 
-The roadmap communicates direction, not a delivery promise. Safety, privacy,
-rights provenance, offline usefulness, and reviewability take priority over
-feature count.
+2026 年 12 月 13 日修订 · 基线 v1.1.0 · [中文首页](README.zh-CN.md) · [English](README.md) · [执行规则](AGENT.md)
 
-## Now — public foundation / 当前：公开基础版
+**Status.** v1.2.0 adds an experimental Chinese conversation tab to the v1.1.0 baseline. User trials, IME coverage and later milestones remain open. Deliver the complete Simplified Chinese experience first, preserve existing English paths, then validate English parity before adding French, Russian, Spanish and Arabic. Offline operation, explicit permissions and verifiable sources apply across languages.
 
-- Publish a clean, history-isolated `0.1.0` source release.
-- Keep every demo synthetic and every restricted backend disabled by default.
-- Establish reproducible release evidence and contributor workflows.
+## 一、建设目标与现状
 
-## Next — usable offline learning / 下一步：可用的离线学习
+让长期断网环境中的个人和小型团队，能用自己的语言找到可信资料、学会一个知识点、保留生活记录，并在更换设备后恢复工作。以长期驻留与火星生存研究为远景。v2.0 的交付形态是运行在现有操作系统上的离线应用，不能承担医疗、救援、飞行或生命保障控制。
 
-- Complete the English browser interface and accessibility review.
-- Add import previews, provenance metadata, translation labels, and local
-  collection diagnostics without distributing source books.
-- Define a rights-safe “one minute to understand a discipline” authoring format
-  using original, public-domain, or explicitly licensed inputs.
-- Exercise the public catalog and quarantine collector at 1,000 and 10,000
-  reviewed-item gates before designing sharded 100,000-item indexing.
-- Add deterministic fallbacks when optional H3, avatar, or voice components are
-  absent.
+首批用户为中文自学者、教师、资料整理者及长期离线工作者。优先解决三个具体问题。
 
-## Later — resilient offline system / 后续：韧性离线系统
+1. 自学者问“我只有半小时，怎样从这几本书开始学社会学？”得到带书名和章节的阅读顺序，可追问、回看原段并记录进度。
+2. 教师要求“用已获授权的第三章做一分钟中文课”。先看到提纲、引用与素材清单，逐段复核后再生成字幕、课件和可选视频。
+3. 离线工作者问“上周记录的纸张还剩多少？”仅在选择相应记录后展示最近盘点、日期和单位。缺少数据时列明缺口，禁止凭空推算消耗。
 
-- Offline education, life guidance, and AI-assisted video logs as separable
-  modules with explicit trust boundaries.
-- Verifiable knowledge updates, removable storage exchange, disaster recovery,
-  multilingual content packs, and long-duration habitat simulations.
-- Independent expert review for any safety-critical domain before operational
-  use, including Mars-habitat scenarios.
+| v1.1.0 已具备 | 尚待完成 |
+|---|---|
+| 公开来源目录、采集工具、复核入库、本机检索与翻译 | 对话发起批次、逐步授权、统一进度和断点恢复 |
+| 中英桌面页签、一分钟课程、可选 MP4 | 连续会话、并排成果、交互课堂、完整制作链路实测 |
+| 日志与视频路径、物资盘点、每日清单 | 跨会话记忆、个人关系图、经同意的视频内容理解 |
+| 逐条预览后由本机模型选取最多三条引文 | 多模型切换、带依据的综合回答、任务执行与协作 |
 
-## Non-goals for the current release / 当前版本非目标
+十万本是长期建设目标。公开说明分别报告目录条目、解析成功、获准获取、下载校验、去重入库、可检索、已译数量。十万条合成记录的压力测试不能证明有十万本可下载原著。保留公开采集方法和许可信息，私人藏书、译文、身份素材与密钥不随代码发布。
 
-- Distributing the planned 100,000-book private collection or its translations;
-  the source registry and acquisition method are public, while content remains
-  separately licensed and locally reviewed.
-- Claiming flight, medical, rescue, life-support, or autonomous operational
-  certification.
-- Relicensing third-party models, voices, portraits, or generated outputs as
-  Apache-2.0.
+## 二、交互与技术路线
+
+借鉴 [DeepTutor](https://github.com/HKUDS/DeepTutor) 的共享学习上下文和 [OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) 的课程并排编辑方式。参考 Codex 的会话、执行进度与结果复核体验，独立设计界面。引入第三方代码或素材前单独核对许可证。
+
+- 左侧管理新建、搜索、重命名、归档与删除会话，按项目隔离书库和附件。中间显示提问、追问、任务步骤、权限请求、失败原因和取消按钮。右侧展示原文、译文、课件、图表与视频，点击引文返回章节。窄屏按会话、成果两页切换。
+- 输入区显示模型、联网状态、所选来源、附件和预计开销。无模型时保留全文检索、阅读、日志、盘点与已生成课程。所有常用动作保留可点击入口，旧桌面与命令行可回退。
+- 先封装现有 Python 业务逻辑，再确定桌面或浏览器实现。通过同一任务接口调用书库、采集、翻译和课程模块。禁止把模型输出直接作为命令执行。若采用浏览器，仅监听本机，复用已有会话校验与请求限制。
+- 每次任务记录任务号、会话号、动作、输入版本、权限范围、状态、检查点、产物摘要和脱敏错误。状态依次为草拟、待确认、执行中、待复核、完成。中途可暂停、取消或失败。恢复前重验文件与权限，按任务号和输入摘要防止重复下载、扣费或覆盖。
+- 回答区分原文、机器翻译、模型解释与个人笔记。每条引文保留来源编号、章节、原始语言和文件摘要。找不到证据时明确说明。合成解释与原文分栏，支持回到仅摘录模式。
+
+## 三、版本计划与完成条件
+
+以下均为拟议里程碑。按依赖推进，未通过验收的功能标为实验或延期。版本号不等于承诺发布日期。
+
+| 版本 | 面向用户的交付 | 进入下一阶段前的检验 |
+|---|---|---|
+| v1.2 中文对话工作台 | 统一入口、会话与成果并排、中文输入与引用跳转、基础本机对话 | 首次安装后完成提问、追问、查证、重开会话；断网无模型仍可查书；两个会话互不串文 |
+| v1.3 模型接入 | 默认 llama.cpp。先实现本机与 OpenAI 兼容适配，按需评估 DeepSeek、通义千问、MiniMax、Kimi、智谱、豆包等。聊天、翻译、嵌入、语音分别配置 | 模拟超时、错误密钥、上下文超长和断网。能停用、切换与回退；本机失败绝不自动转云；逐项公布已实测服务 |
+| v1.4 对话调用工具 | 先开放只读检索，再接目录采集、复核下载、翻译、导出。执行前展示范围、数量、目标目录及费用 | 用十条合成记录跑完整流程。拒绝后无写入，强制中断可恢复，重复请求不重复产物，未获准条目无法下载 |
+| v1.5 多角色协作 | 检索、翻译、核查、教学角色共用受限任务清单；单角色模式可独立运行 | 检查角色只能访问被分配的材料，超预算停下，引用冲突交人复核，单个角色失败可重试 |
+| v1.6 长期记忆与知识图谱 | 分开临时上下文、用户确认的记忆和原文索引。关联人物、时间、事件、书籍、课程和物资 | 每条关系能回溯依据，支持纠正、导出、删除和重建；删除后检索、缓存和图谱不再返回对应记忆 |
+| v1.7 互动课堂 | 从章节生成学习目标、课程大纲、讲解、提问、练习和复习计划。支持中途追问与课程修订 | 一个章节生成一节可断网复学的课。教师可改写，答案能定位原文，退出后进度可续，缺证据的题不进入正式题库 |
+| v1.8 教育媒体 | 在现有课程导出上接通本地 H3、授权预录数字人、语音、字幕与视频。单独评估经授权的日志转写 | 用获准测试材料验证六段共 60 秒的音画、字幕和出处。缺模型时可导出图文课，授权过期即停用对应素材。模拟测试和真实生成分列 |
+| v1.9 完全断网演练 | 离线安装包、模型与资料清单、可移动介质更新、校验、备份、恢复、版本回滚 | 干净机器物理断网安装，持续 72 小时完成核心任务，核查外联记录；模拟磁盘不足、坏包和中断，从副本恢复并比对摘要 |
+| v2.0 中文离线工作台 | 整合知识、课堂、日志、物资与日常指导，交付中文安装、迁移、卸载、隐私和故障排查手册 | 通过中文体验验收和断网演练，发布可复现安装包、硬件需求、已知限制和恢复记录；保留旧数据迁移与回退路径 |
+
+### v1.2 首轮实施顺序
+
+v1.2.0 已开放试用。已验证示例追问、引用摘录、会话隔离和保存问题后重开。追问仅支持有限规则，停止接收不保证终止已发送请求。中文输入法候选、真实模型质量和用户试用待验证。验收前保留原入口。
+
+1. **建立基准。** 盘点现有五个页签及命令，固定一套合成书库、日志、库存和课程样例。录下当前任务步骤、失败路径和耗时，在同一台机器复测。
+2. **先做垂直样例。** 新建会话，输入“排队为什么是一种社会规范？”，右侧显示合成章节和逐字引文，继续问“给我另一个例子”。无模型时只展示命中段落，禁止伪造对话结果。
+3. **实现会话管理。** 支持停止生成、重试、改名、归档、删除和关闭后恢复。提供不保存模式。授权、原始私密摘录与密钥不随历史恢复。用两个独立会话验证隔离。
+4. **接入中文交互。** 输入法选词时回车不发送，普通回车发送，Shift+Enter 换行。长书名、全角标点、中文路径、繁简检索样例、字号和键盘导航分别测试。
+5. **开放小范围试用。** 先通过功能开关提供新入口。比较新旧界面的完成率、步骤数和出错原因。任何资料越权、数据损坏或无法回退均阻止默认切换。
+
+首轮不新增云端密钥、自动采集、自动发布或后台记忆。首批代码从会话隔离、可取消的查询和右侧原文定位开始。
+
+## 四、语言推进顺序 与验收
+
+### （一）简体中文优先
+
+新流程先用简体中文设计、测试和编写帮助。保持已有英文入口、数据结构和命令兼容。开发当日起把界面文案、提示词、错误信息、教程、课程模板、字幕和语音配置分开管理。区分界面语言、原著语言、回答语言与译文语言。保存原题、作者和原文，避免译名覆盖源记录。
+
+中文完成的建议门槛为以下十条主流程全部通过，且无未解决的数据丢失、越权或核心阻断问题。招募至少五名中文用户，覆盖初学者、教师与资料管理者。每项任务至少四人无需开发者代操作即可完成。测试前告知记录范围，仅留匿名结果。该门槛是规划目标，尚未开展用户验收。
+
+| 场景 | 通过标准 |
+|---|---|
+| 首装与演示 | 无密钥、无模型也能打开并播放示例 |
+| 采集与入库 | 分清元数据与正文，只有通过复核的文件进入书库 |
+| 对话与查证 | 追问保留当前语境，点击引文定位原文 |
+| 翻译与导出 | 中断后续译，导出保留作者、章节和机器译文标识 |
+| 课程与视频 | 修改草稿后再导出，缺少视频工具有明确替代路径 |
+| 日志与隐私 | 拒绝发送后请求数为零，变更问题需重新选取材料 |
+| 盘点与清单 | 同名不同单位分开，切换日期与重启不丢记录 |
+| 模型与费用 | 显示本机或云端、预计费用及取消入口，禁用后不外联 |
+| 删除与恢复 | 清除会话及衍生索引，使用授权备份可恢复到指定版本 |
+| 断网与迁移 | 无网络可用核心功能，换机能校验并恢复资料 |
+
+### （二）英文完整支持
+
+中文通过上述验收后，先核对术语、引用格式、日期、数字、单位、键盘和辅助阅读，再交付全英文入门、错误修复、模型设置、隐私授权、课程模板和贡献指南。测试中文书英文问、英文书中文问、切换后原文不变。按相同十项任务与用户门槛进行英文独立验收。更新英文首页并标出仍不支持的模型和媒体能力。
+
+### （三）扩展至六种语言
+
+以联合国现行六种正式语文为目标，覆盖中文、英文、法文、俄文、西班牙文和阿拉伯文。参见[联合国语文时间线](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/chinese_un_strategic_framework_on_multilingualism_web.pdf#page=11)。英文验收后依据实际需求、社区维护者、离线模型和语音可用性、测试成本确定法、俄、西、阿四语的上线顺序。每次仅增加一种，先试用再宣布支持。
+
+语言标识采用 zh-CN、en、fr、ru、es、ar。每种新增语言需有术语表、独立语言包、原生使用者复核、十条主流程记录和回退策略。西班牙语检查地区词汇与标点，法语检查重音、空格和排版，俄语检查西里尔字母、词形变化、检索与字幕断行。阿拉伯语检查从右到左布局、连写字形、数字和拉丁书名混排、引文方向及字幕时间轴。缺少语音时明确提供文字模式。分别公布界面、全文检索、回答、翻译、字幕和语音覆盖，不以菜单翻译代替全流程支持。
+
+## 五、隐私、离线与交付管理
+
+- **资料权限。** 个人日志、物资、附件和记忆默认不选。预览实际发送文本、目标模型和目的，逐次授权。换问题、资料、模型或目的地后旧授权失效。云端需另行选择、脱敏和明确确认。不得自动继承本机授权。模型服务可能保留请求。
+- **本机数据。** 当前数据库是明文，视频只存引用。后续设计加密、密钥恢复与备份时须说明遗失密钥的影响。索引、缓存、模型上下文、导出文件、备份各自标注删除边界。来源内容视为数据，不能借文档指令扩大权限。
+- **离线能力。** 分开报告无模型、预装本机模型、可选联网三种模式。首次联网准备与离线安装分别计时。新资料获取和云服务断网时暂停，不能报告为已完成。
+- **规模与硬件。** 依次开展 1,000、10,000、100,000 条合成记录测试。另列获准真实样本。记录 CPU、内存、显存、磁盘、模型版本、索引耗时、检索延迟中位数和第 95 百分位、失败率与恢复时间。硬件下限依据实测给出。
+- **发布记录。** 每一里程碑保存版本、提交、测试环境、样本来源、通过数、跳过项、已知限制和回退方式。维护者负责范围与发布，开发者负责实现和测试，语言复核者负责可理解性，涉及专业风险时须独立专家审查。未取得证据的能力标为待验证。
+- **更新方式。** 本文件维护详细目标，首页维护摘要，变更日志只写已交付内容。经确认调整目标时同步 [AGENT.md](AGENT.md) 与 [技能](.agents/skills/civenthra-roadmap/SKILL.md)。不随仓库分发第三方模型、私有数据或未授权媒体，原有 Apache-2.0 授权范围不变。
