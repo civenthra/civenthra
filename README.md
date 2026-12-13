@@ -15,6 +15,19 @@ This repository contains source code, tests, synthetic examples, and safety
 boundaries. It does **not** distribute books, translations, model weights,
 indexes, voices, portraits, account data, or generated media.
 
+## Product roadmap · 中文优先，逐步覆盖联合国六种正式语文
+
+The released v1.1.0 desktop prototype supports local evidence selection. The following work is planned. We will complete Simplified Chinese workflows first and maintain existing English features. After Chinese usability testing, we will validate full English parity. French, Russian, Spanish and Arabic will follow one at a time, in an order determined by user demand and validation capacity. Six-language support is a goal.
+
+| Milestones | Planned outcomes |
+|---|---|
+| v1.2–v1.4 | Conversation history, follow-up questions, a source panel, model settings and reviewed tool calls |
+| v1.5–v1.6 | Coordinated research and teaching roles, consent-based memory and a personal knowledge graph |
+| v1.7–v1.8 | Interactive lessons and reviewed media production |
+| v1.9–v2.0 | Disconnected installation, recovery drills and a validated Chinese offline workspace |
+
+[Detailed roadmap in Chinese](ROADMAP.md) · [Agent rules](AGENT.md) · [Codex skill](.agents/skills/civenthra-roadmap/SKILL.md)
+
 ## Start collecting catalogs and books
 
 You can start collection from this page. The collector runs on your computer
