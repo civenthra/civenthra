@@ -97,6 +97,11 @@ Start-Process staging/queue/index.html
 
 Add `--mp4` for a silent one-minute demo video. Requires FFmpeg with libass and libx264 plus a Chinese font.
 
+### Offline education center
+
+After setup, double-click `EducationCenter.bat` on Windows or run `python -m civenthra.center` in the activated environment. Requires Python with Tk.
+Try Demo without a catalog. MP4 needs FFmpeg. Choose the admitted catalog folder containing catalog.sqlite3. Sync indexes up to ten books per click. List shows the first 50, while Search and Ask cover the index. Enter the item number for translation or drafting with a local model on port 8080. Export translations as JSONL using the same target and model. Edit draft.json in Outputs and select the reviewed file with Build. Results stay under staging/education in the working directory.
+
 ### 2. List sources and collect a small catalog sample
 
 Run these commands from the project folder:

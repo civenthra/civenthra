@@ -5,6 +5,10 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+- Launch local library, translation, cited answers and lesson exports from a bilingual desktop window.
+
 ## [0.8.0] - 2026-12-12
 
 - Export private one-minute MP4 lessons with optional local FFmpeg, scenes, presenter overlay and narration.
