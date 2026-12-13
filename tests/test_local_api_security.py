@@ -56,7 +56,7 @@ def running_server(monkeypatch):
 
 
 def fetch(server, path, *, token=None, origin=None, method="GET", body=None,
-          content_type=None, host=None):
+          content_type=None, host=None, declared_length=None):
     headers = {}
     if token:
         headers["X-Civenthra-Token"] = token
@@ -64,6 +64,8 @@ def fetch(server, path, *, token=None, origin=None, method="GET", body=None,
         headers["Origin"] = origin
     if content_type:
         headers["Content-Type"] = content_type
+    if declared_length is not None:
+        headers["Content-Length"] = str(declared_length)
     if host:
         headers["Host"] = host
     connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
@@ -137,7 +139,8 @@ def test_api_rejects_host_spoof_and_oversized_body(monkeypatch):
                      host="evil.example")[0] == 403
         status, _, _ = fetch(
             server, "/api/ask", token="test-session-token", method="POST",
-            body=b"x" * (serve.MAX_JSON_BODY + 1), content_type="application/json",
+            # Require rejection before upload. Unread bytes can reset Windows sockets.
+            declared_length=serve.MAX_JSON_BODY + 1, content_type="application/json",
         )
 
     assert status == 413
