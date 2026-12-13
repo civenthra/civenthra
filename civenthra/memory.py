@@ -55,9 +55,11 @@ def _snapshot(db):
     return dict(items=items, nodes=len(nodes), links=len(items))
 
 
-def _location(workspace):
+def private_database(workspace, name="knowledge.sqlite3"):
+    if name not in ("knowledge.sqlite3", "classroom.sqlite3"):
+        raise ValueError(UNAVAILABLE)
     root = workspace.absolute()
-    path = root / ".private" / "knowledge.sqlite3"
+    path = root / ".private" / name
     for entry in (root, path.parent, path, *(Path(str(path) + s) for s in ("-journal", "-wal", "-shm"))):
         if entry.is_symlink() or entry.resolve() != entry:
             raise ValueError(UNAVAILABLE)
@@ -82,7 +84,7 @@ class Store:
             raise ValueError(INVALID)
         op = body.get("op")
         if set(body) == {"op"} and op in ("list", "export", "rebuild"):
-            path = _location(self.workspace)
+            path = private_database(self.workspace)
             if not path.exists():
                 return dict(items=[], nodes=0, links=0)
             with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
@@ -101,7 +103,7 @@ class Store:
             identity = _identity(body)
         else:
             raise ValueError(INVALID)
-        path = _location(self.workspace)
+        path = private_database(self.workspace)
         if identity and not path.exists():
             raise ValueError(CHANGED)
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

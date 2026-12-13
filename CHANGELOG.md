@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-13
+
+- Open an offline classroom with a sociology demo or an indexed chapter, keyword lookup and source-linked practice.
+- Resume completed exercises and edit or reset lesson notes locally without changing the source.
+
 ## [1.6.0] - 2026-12-13
 
 - Connect typed nodes with user-confirmed source labels and excerpts in a separate local database.

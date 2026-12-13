@@ -17,6 +17,12 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v1.7.0 Offline classroom preview
+
+In WebChat, open **互动课堂 → 开始示例课** for a Chinese sociology lesson, or enter an admitted, indexed book ID and a one-based section number. No model or network is required. A close-reading template uses chapter excerpts to build goals, an outline, explanation, reflection, review plan and 1–3 exact-text exercises. A chapter without usable evidence is rejected.
+
+Look up literal keywords in the chapter, check answers against quoted locations and reopen the same section to resume. Teachers can edit the goal, explanation, question and review plan. Correct exercise numbers and confirmed edits are stored in plaintext at `<workspace>/.private/classroom.sqlite3`. Use a private workspace. Reset clears only the current section version. Older versions are neither migrated nor deleted automatically.
+
 ## v1.6.0 Personal knowledge graph preview
 
 Open WebChat and select **知识图谱** to add a relationship, or choose **记入图谱** from a citation. Check both endpoints, the relationship, source label and excerpt before saving. Reuse the same name and type to connect evidence across books. Search, inspect, edit, delete, rebuild or export all relationships as JSON. No model is required.

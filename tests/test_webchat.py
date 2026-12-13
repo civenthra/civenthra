@@ -236,3 +236,15 @@ def test_private_graph_http(serve, tmp_path, monkeypatch):
     for op in ("list", "rebuild", "export"):
         snapshot = post(op=op)
         assert snapshot["items"] == [] and snapshot["nodes"] == snapshot["links"] == 0
+
+
+def test_classroom_token_and_no_model(serve, tmp_path, monkeypatch):
+    monkeypatch.setattr(webchat, "stream", lambda _: pytest.fail("unexpected model call"))
+    body = dict(op="open", item=0, section=1)
+    assert serve("/api/classroom", body)[0] == 403
+    headers = token(serve)
+    status, response, raw = serve("/api/classroom", body, **headers)
+    assert status == 200 and response["Cache-Control"] == "no-store"
+    assert json.loads(raw)["exercises"]
+    assert serve("/api/classroom", dict(body, model="local"), **headers)[0] == 400
+    assert not list(tmp_path.iterdir())

@@ -12,7 +12,7 @@ from contextlib import closing
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from . import airgap, conversation, memory, models, roles, safety, serve
+from . import airgap, conversation, memory, models, progress, roles, safety, serve
 from .collect import CollectionError
 from .local_api import new_session_token
 
@@ -170,7 +170,7 @@ class Handler(serve.Handler):
             if not self.headers.get(serve.TOKEN_HEADER, "").isascii():
                 return self._json({"error": "invalid session token"}, 403)
             self._validate_request(True)
-            if self.path not in ("/api/chat", "/api/tools", "/api/roles", "/api/memory"):
+            if self.path not in ("/api/chat", "/api/tools", "/api/roles", "/api/memory", "/api/classroom"):
                 return self._json({"error": "Not found"}, 404)
             self._require_content_type("application/json")
             body = json.loads(self._body(serve.MAX_JSON_BODY).decode())
@@ -183,9 +183,11 @@ class Handler(serve.Handler):
         if not self.expensive_slots.acquire(blocking=False):
             return self._json({"error": "正在处理其他请求，请稍后重试"}, 429)
         try:
-            if self.path in ("/api/tools", "/api/roles", "/api/memory"):
+            if self.path in ("/api/tools", "/api/roles", "/api/memory", "/api/classroom"):
                 try:
-                    if self.path == "/api/memory":
+                    if self.path == "/api/classroom":
+                        result = progress.request(self.server.workspace, body)
+                    elif self.path == "/api/memory":
                         result = self.server.memory.request(body)
                     elif self.path == "/api/roles":
                         result = self.server.roles.request(body, stream)

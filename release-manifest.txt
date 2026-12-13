@@ -161,7 +161,9 @@ civenthra/web/LICENSE.txt
 civenthra/web/app.css
 civenthra/web/app.js
 civenthra/catalog_tools.py
+civenthra/classroom.py
 civenthra/memory.py
+civenthra/progress.py
 civenthra/roles.py
 civenthra/study_tools.py
 civenthra/webchat.py
@@ -171,7 +173,9 @@ frontend/package-lock.json
 frontend/package.json
 frontend/tsconfig.json
 tests/test_catalog_tools.py
+tests/test_classroom.py
 tests/test_memory.py
+tests/test_progress.py
 tests/test_roles.py
 tests/test_study_tools.py
 tests/test_webchat.py
