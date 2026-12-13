@@ -5,6 +5,10 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
+- Preview local notes, counts and library excerpts with explicit one-time selection for loopback quote retrieval.
+
 ## [1.0.0] - 2026-12-13
 
 - Add local journal and video references, supply history and daily checklists alongside Learn.

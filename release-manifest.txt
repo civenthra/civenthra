@@ -146,3 +146,5 @@ civenthra/center.py
 tests/test_center.py
 civenthra/workspace.py
 tests/test_workspace.py
+civenthra/assistant.py
+tests/test_assistant.py

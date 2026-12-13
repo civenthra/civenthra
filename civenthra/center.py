@@ -52,14 +52,18 @@ def window(root):
              font=(font[0], -23, "bold")).pack(side="left")
     status = tk.StringVar(value="本机就绪  ·  Ready")
     tk.Label(bar, bg=ink, fg="#9ce4cd", textvariable=status).pack(side="right")
+    pool = ThreadPoolExecutor(max_workers=1)
+    workspace = tk.StringVar(value=str(Path("staging/bulk").resolve()))
     from .workspace import pages
+    from . import assistant
     tabs = ttk.Notebook(root)
     tabs.pack(fill="both", expand=True)
     learn = tk.Frame(tabs, bg="#eef3f5")
     tabs.add(learn, text="   教育 Learn   ")
     try:
         import sqlite3
-        pages(tabs, Path.home() / ".civenthra" / "private")
+        store = pages(tabs, Path.home() / ".civenthra" / "private")
+        assistant.page(tabs, store, workspace, pool)
     except (OSError, sqlite3.Error) as error:
         messagebox.showerror("Private workspace unavailable", str(error))
     panel = tk.Frame(learn, bg="white", padx=18, pady=14)
@@ -67,9 +71,7 @@ def window(root):
     right = tk.Frame(learn, bg="white", padx=18, pady=14)
     right.pack(side="right", fill="both", expand=True, padx=(9, 18), pady=9)
     Path("staging/education").mkdir(parents=True, exist_ok=True)
-    pool = ThreadPoolExecutor(max_workers=1)
     busy = False
-    workspace = tk.StringVar(value=str(Path("staging/bulk").resolve()))
     mp4 = tk.BooleanVar()
     last = {}
 
