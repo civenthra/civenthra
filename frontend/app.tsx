@@ -15,6 +15,7 @@ const paths = {
   chip:'M6 6h12v12H6zM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M10 10h4v4h-4z',
   stop:'M6 6h12v12H6z', save:'M6 3h12v18l-6-4-6 4z',
   copy:'M8 8h12v13H8zM4 16V3h12', trash:'M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3',
+  graph:'M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm14 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM10 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 7l8 4m-6 7 6-4M6 9l1 7',
   team:'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 20v-1q0-5 8-5t8 5v1M18 5q5 3 0 6M20 15q3 1 3 5',
   chat:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-5 3V6q0-2 1-2Z'
 }
@@ -59,9 +60,120 @@ function Markdown({text}:{text:string}){
 function readSaved():History[]{
  try{return JSON.parse(sessionStorage.getItem('civ.questions')||'[]')}catch{return []}
 }
+type LinkItem={id?:string,version?:number,left:string,leftType:string,relation:string,right:string,rightType:string,label:string,quote:string}
+type Snapshot={items:LinkItem[],links:number,nodes:number}
+const kinds=['人物','时间','事件','书籍','课程','物资','概念']
+const emptyLink={left:'',leftType:'概念',relation:'',right:'',rightType:'概念',label:'',quote:''}
+const channelName='civenthra.knowledge.changed'
+
+function MemoryPanel({source,close}:{source?:Source,close:()=>void}){
+ const [graph,setGraph]=useState<Snapshot>({items:[],links:0,nodes:0})
+ const [draft,edit]=useState<LinkItem|null>(source?{...emptyLink,label:source[0],quote:source[1]}:null)
+ const [query,search]=useState(''),[node,focusNode]=useState<Source|null>(null)
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
+ const updates=useRef<BroadcastChannel|null>(null)
+ const serial=useRef(0),panel=useRef<HTMLElement>(null)
+ function resetFilter(){focusNode(null);search('')}
+ function show(item:LinkItem|null){
+  edit(item);setError('');setMessage('');panel.current?.scrollTo(0,0)
+ }
+ async function request(op:'list'|'save'|'delete'|'export'|'rebuild',item?:LinkItem){
+  const id=++serial.current
+  setBusy(true);setError('');setMessage('')
+  const write=op==='save'||op==='delete'
+  const body=op==='save'?{op,item,confirmed:true}:op==='delete'?{op,id:item?.id,version:item?.version,confirmed:true}:{op}
+  try{
+   const r=await fetch('/api/memory',{method:'POST',headers:{'Content-Type':'application/json',
+    'X-Civenthra-Token':document.querySelector<HTMLMetaElement>('meta[name="token"]')!.content},
+    body:JSON.stringify(body),cache:'no-store'})
+   const data=await r.json()
+   if(!r.ok)throw Error(data.error||'请重新打开图谱核对记录。')
+   if(write&&'BroadcastChannel' in window){
+    const channel=updates.current||new BroadcastChannel(channelName)
+    channel.postMessage('refresh');if(!updates.current)channel.close()
+   }
+   if(id!==serial.current)return
+   setGraph(data)
+   if(write||op==='rebuild'){
+    show(null);resetFilter()
+    setMessage(op==='save'?'已保存至本机':op==='delete'?'已删除关系':'已从现有记录重建图谱')
+   }
+   if(op==='export'){
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+    link.download='civenthra-memory-'+Date.now()+'.json'
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+   }
+  }catch(err){
+   if(id===serial.current)setError(err instanceof Error?err.message:'未能读取图谱，请重新打开。')
+  }finally{if(id===serial.current)setBusy(false)}
+ }
+ useEffect(()=>{
+  void request('list')
+  const channel='BroadcastChannel' in window?new BroadcastChannel(channelName):null
+  function refresh(){
+   setGraph({items:[],nodes:0,links:0});edit(current=>current?.id?null:current)
+   resetFilter();void request('list')
+  }
+  updates.current=channel
+  if(channel)channel.onmessage=refresh
+  window.addEventListener('pageshow',refresh)
+  return ()=>{serial.current++;updates.current=null;channel?.close();window.removeEventListener('pageshow',refresh)}
+ },[])
+ const needle=query.trim().toLowerCase()
+ const visible=graph.items.filter(v=>node?
+  v.leftType===node[0]&&v.left===node[1]||v.rightType===node[0]&&v.right===node[1]:
+  [v.left,v.right,v.leftType,v.rightType,v.relation,v.label,v.quote].some(s=>s.toLowerCase().includes(needle)))
+ function endpoint(type:string,name:string){
+  return <button className="vertex" aria-pressed={node?.[0]===type&&node[1]===name}
+   onClick={()=>{search('');focusNode([type,name]);panel.current?.scrollTo(0,0)}}>
+   <small>{type}</small>{name}</button>
+ }
+ function fields(side:'left'|'right',title:string){
+  if(!draft)return null
+  const kind=side==='left'?'leftType':'rightType'
+  return <label>{title}<span className="node-fields">
+   <select aria-label={title+'类型'} value={draft[kind]} onChange={e=>edit({...draft,[kind]:e.target.value})}>
+   {kinds.map(k=><option key={k}>{k}</option>)}</select>
+   <input required maxLength={160} aria-label={title+'名称'} placeholder={side==='left'?'例如，排队':'例如，社会规范'}
+    value={draft[side]} onChange={e=>edit({...draft,[side]:e.target.value})}/></span></label>
+ }
+ return <section className="panel knowledge" ref={panel} aria-label="知识图谱">
+ <header><Icon name="graph"/><strong>知识图谱</strong><div className="spacer"/>
+ <span>{graph.nodes} 个节点 · {graph.links} 条关系</span>
+ <button aria-label="关闭" onClick={close}><Icon name="close"/></button></header>
+ {error&&<p className="error" role="alert">{error}</p>}
+ {message&&<div role="status">{message}</div>}
+ {draft?<form onSubmit={e=>{e.preventDefault();if(!busy)void request('save',draft)}}>
+ <fieldset disabled={busy}><legend>{draft.id?'编辑关系':'新增关系'}</legend>
+ {fields('left','起点')}
+ <label>关系名称<input required maxLength={80} placeholder="例如，体现" value={draft.relation} onChange={e=>edit({...draft,relation:e.target.value})}/></label>
+ {fields('right','终点')}
+ <label>出处<input required maxLength={512} placeholder="书名、章节或记录日期" value={draft.label} onChange={e=>edit({...draft,label:e.target.value})}/></label>
+ <label>依据原文<textarea required rows={4} maxLength={4096} placeholder="摘录能说明这条关系的文字" value={draft.quote} onChange={e=>edit({...draft,quote:e.target.value})}/></label>
+ <p>请核对出处和引文。确认后以明文保存在本机，不会发送给模型。</p>
+ <div className="graph-bar"><button type="button" onClick={()=>show(null)}>取消</button><button className="new" type="submit">确认保存</button></div>
+ </fieldset></form>:<>
+ <div className="graph-bar">
+ <button className="new" disabled={busy} onClick={()=>show(emptyLink)}><Icon name="plus"/>新增关系</button>
+ <button disabled={busy} onClick={()=>void request('rebuild')}>重建图谱</button>
+ <button disabled={busy||!graph.links} onClick={()=>{if(confirm('导出全部关系、出处和引文为明文 JSON？删除本机关系不会移除导出副本。'))void request('export')}}>导出 JSON</button>
+ </div>
+ <label className="search"><Icon name="search"/><input aria-label="搜索图谱" type="search" placeholder="搜索节点、关系或依据" value={query} onChange={e=>{focusNode(null);search(e.target.value)}}/></label>
+ {node&&<button className="cite" onClick={resetFilter}>{node.join(' · ')} · {visible.length} 条关系<Icon name="close"/></button>}
+ {!visible.length&&!busy&&<p>{graph.links?'没有匹配的关系。':'从原文与出处中选择「记入图谱」，或手动添加第一条关系。'}</p>}
+ {visible.map(v=><article className="connection" key={v.id}>
+ <div className="edge">{endpoint(v.leftType,v.left)}<span>{v.relation}<Icon name="arrow"/></span>{endpoint(v.rightType,v.right)}</div>
+ <details><summary>{v.label}</summary><p>{v.quote}</p></details>
+ <div className="actions"><button disabled={busy} onClick={()=>show(v)}><Icon name="pen"/>编辑</button>
+ <button disabled={busy} onClick={()=>{if(confirm('删除这条关系和保存的依据？原书和已导出的副本会保留。'))void request('delete',v)}}><Icon name="trash"/>删除</button></div>
+ </article>)}
+ </>}
+ </section>
+}
 function App(){
  const [dark,setDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
- const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|''>('')
+ const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|'memory'|''>('')
  const [mode,setMode]=useState<Mode>('demo'),[model,setModel]=useState('local'),[port,setPort]=useState('8080')
  const [selected,setSelected]=useState<Role[]>(roleOrder),[source,setSource]=useState('demo'),[budget,setBudget]=useState(4)
  const [history,setHistory]=useState<History[]>(readSaved),[filter,setFilter]=useState(''),[turns,setTurns]=useState<Turn[]>([])
@@ -218,12 +330,13 @@ function App(){
  <small>工作空间</small>
  {(['demo','library','local','tools','roles'] as Mode[]).map((m,i)=><button key={m} disabled={busy} className={'nav '+(mode===m?'active':'')} onClick={()=>switchMode(m)}>
  <Icon name={(['chat','book','chip','tune','team'] as SymbolName[])[i]}/>{modes[m]}{mode===m&&<i/>}</button>)}
+ <button className={'nav '+(panel==='memory'?'active':'')} onClick={()=>{setRefs([]);setPanel('memory');if(innerWidth<=820)setSide(false)}}><Icon name="graph"/>知识图谱</button>
  <small>本页暂存的问题</small>
  <div className="history">{history.filter(h=>h.title.toLowerCase().includes(filter.toLowerCase())).map(h=><div className={active===h.id?'active':''} key={h.id}>
  <button onClick={()=>reset(h)}>{h.title}</button><button title="删除" onClick={()=>{if(confirm('从浏览器删除这组问题？')&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
  {!history.length&&<p>关闭标签页后清除</p>}</div>
  <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>模型设置</button>
- <div className="foot">CIVENTHRA <span>v1.5.0</span></div></aside></>}
+ <div className="foot">CIVENTHRA <span>v1.6.0</span></div></aside></>}
  <main>
  <header>{!side&&<button title="打开侧栏" onClick={()=>setSide(true)}><Icon name="side"/></button>}
  <strong>{home?'新对话':turns[0].q}</strong><div className="spacer"/>
@@ -290,8 +403,8 @@ function App(){
  </div>
  <footer>{mode==='roles'?'本机模型 · 重试计入上限':mode==='tools'?'仅执行指定工具 · 联网默认关闭':mode==='local'?'仅连接本机服务 · 请核对生成内容':'本机检索 · 不调用模型'}　·　Shift + Enter 换行</footer>
  </main>
- {panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
- {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p></article>):<fieldset disabled={busy}>
+ {panel==='memory'?<MemoryPanel source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
+ {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('memory')}}><Icon name="graph"/>记入图谱</button></article>):<fieldset disabled={busy}>
  <small>本机 · llama.cpp</small>
  <label>模型 ID<input value={model} maxLength={128} onChange={e=>{setModel(e.target.value);tail.current=[];setCarry(false)}}/></label>
  <label>端口<input value={port} inputMode="numeric" onChange={e=>{setPort(e.target.value);tail.current=[];setCarry(false)}}/></label>

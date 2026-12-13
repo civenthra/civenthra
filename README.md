@@ -17,6 +17,12 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v1.6.0 Personal knowledge graph preview
+
+Open WebChat and select **知识图谱** to add a relationship, or choose **记入图谱** from a citation. Check both endpoints, the relationship, source label and excerpt before saving. Reuse the same name and type to connect evidence across books. Search, inspect, edit, delete, rebuild or export all relationships as JSON. No model is required.
+
+Up to 500 manually confirmed relationships are stored in plaintext at `<workspace>/.private/knowledge.sqlite3`. Use a private workspace outside shared or synced folders. Evidence is editable and user-supplied. It is not independently verified or automatically included in model calls. Rebuilding projects the current rows. Deleting a relationship removes it from the active graph, leaving books, chat history, exports and backups untouched. Protect exported files separately.
+
 ## v1.5.0 Collaborative reading preview
 
 In WebChat, set a trusted local streaming model ID and port, then select **协作研读**. Try **排队为什么是一种社会规范？** with the demo, or search an indexed library. Preview one excerpt without a model. To generate results, choose one or more roles and approve each local call separately. The model must follow JSON instructions.

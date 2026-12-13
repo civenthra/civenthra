@@ -45,6 +45,8 @@ credentials*.json
 *.bin
 *.db
 *.sqlite*
+.private/
+civenthra-memory*.json
 
 # Private inputs, generated artifacts, and runtime diagnostics
 /data/
@@ -170,6 +172,7 @@ Desktop.ini
 
 node_modules/
 !/tests/test_catalog_tools.py
+!/tests/test_memory.py
 !/tests/test_roles.py
 !/tests/test_study_tools.py
 !/tests/test_webchat.py
