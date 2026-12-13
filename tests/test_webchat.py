@@ -112,3 +112,9 @@ def test_malformed_and_unsafe_streams():
                  b"data: " + b"x" * 65537):
         with pytest.raises(ValueError):
             list(webchat.deltas(io.BytesIO(data)))
+
+
+def test_only_bundled_assets(serve):
+    for path in ("/app.js", "/app.css"):
+        assert serve(path)[0] == 200
+    assert serve("/LICENSE.txt")[0] == 404

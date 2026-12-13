@@ -16,6 +16,8 @@ from .collect import CollectionError
 from .local_api import new_session_token
 
 ASSETS = Path(__file__).with_name("web")
+STATIC = {"/app.js": (ASSETS / "app.js", "text/javascript"),
+          "/app.css": (ASSETS / "app.css", "text/css")}
 PAGE = """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -147,10 +149,10 @@ class Handler(serve.Handler):
         if self.path == "/":
             self._raw(PAGE.format(token=self.session_token).encode(), "text/html; charset=utf-8",
                       {"Content-Security-Policy": CSP})
-        elif self.path in ("/app.js", "/app.css"):
-            mime = "text/javascript" if self.path.endswith(".js") else "text/css"
+        elif self.path in STATIC:
+            asset_path, mime = STATIC[self.path]
             try:
-                asset = (ASSETS / self.path[1:]).read_bytes()
+                asset = asset_path.read_bytes()
             except OSError:
                 return self._json({"error": "Missing web assets"}, 404)
             self._raw(asset, mime + "; charset=utf-8")
