@@ -72,9 +72,11 @@ def page(tabs, store, folder, pool):
     from tkinter.scrolledtext import ScrolledText
 
     history = History(store)
-    frame = tk.Frame(tabs, bg="#edf2f5", padx=10, pady=12)
-    tabs.add(frame, text="   对话 Chat · 试用   ")
-    teal, ink = "#14695f", "#16324a"
+    frame = tk.Frame(tabs, bg="white")
+    tabs.add(frame, text="   返回对话 Chat   ")
+    teal, ink = "#167968", "#20272c"
+    root_font = frame.winfo_toplevel().option_get("font", "Font")
+    family = frame.tk.splitlist(root_font)[0] if root_font else "TkDefaultFont"
     state = {}
     saved = []
     sample = tk.BooleanVar(value=True)
@@ -82,14 +84,6 @@ def page(tabs, store, folder, pool):
     term = tk.StringVar()
     status = tk.StringVar()
     alias = tk.StringVar(value="local")
-
-    def column(title, side, width):
-        panel = tk.Frame(frame, bg="white", padx=10, pady=10, width=width)
-        panel.pack(side=side, fill="both", expand=not width, padx=4)
-        if width:
-            panel.pack_propagate(False)
-        tk.Label(panel, text=title, fg=ink, bg="white", font=("TkDefaultFont", -17, "bold")).pack(anchor="w")
-        return panel
 
     def row(parent):
         box = tk.Frame(parent, bg="white")
@@ -105,13 +99,80 @@ def page(tabs, store, folder, pool):
         return ScrolledText(parent, wrap="word", width=16, height=height, padx=9, pady=9,
                             relief="flat", bg="#f3f7f8", fg=ink, spacing3=5)
 
-    left = column("会话  /  Sessions", "left", 190)
-    right = column("模式与原文  /  Sources", "right", 275)
-    center = column("对话  /  Chat", "left", 0)
-    listing = tk.Listbox(left, exportselection=False, relief="flat", selectbackground=teal)
-    chat = text(center, 10)
-    entry = text(center, 3)
+    rail = "#f5f6f7"
+    muted = "#68747d"
+    left = tk.Frame(frame, bg=rail, width=214, padx=14, pady=15)
+    left.pack(side="left", fill="y")
+    left.pack_propagate(False)
+    right = tk.Frame(frame, bg="white", width=278, padx=14, pady=14)
+    right.pack_propagate(False)
+    center = tk.Frame(frame, bg="white")
+    center.pack(side="left", fill="both", expand=True)
+    listing = tk.Listbox(left, exportselection=False, relief="flat", bg=rail, fg=ink,
+                         borderwidth=0, highlightthickness=0, selectbackground="#dce8e5",
+                         selectforeground=ink, activestyle="none", font=(family, -14))
+    head = row(center)
+    head.configure(padx=18, pady=7)
+    title_var = tk.StringVar(value="新对话")
+    tk.Label(head, textvariable=title_var, bg="white", fg=ink,
+             font=(family, -15, "bold")).pack(side="left")
+    body = tk.Frame(center, bg="white")
+    body.pack(fill="both", expand=True, padx=28)
+    chat = text(body, 10)
+    chat.vbar.pack_forget()
+    chat.configure(font=(family, -16), spacing2=6, spacing3=8, bg="white", fg=ink)
+    chat.pack(fill="both", expand=True)
+    welcome = tk.Frame(body, bg="white")
+    compose = tk.Frame(center, bg="white", highlightthickness=1, highlightbackground="#d7dcdf",
+                       highlightcolor=teal, padx=10, pady=6)
+    compose.pack(fill="x", padx=28, pady=(4, 0))
+    entry = tk.Text(compose, height=3, wrap="word", width=10, font=(family, -16), padx=5,
+                    pady=6, bg="white", fg=ink, insertbackground=ink, relief="flat", undo=False)
+    entry.pack(fill="x")
+    note = tk.Label(center, textvariable=status, bg="white", fg=muted, font=(family, -12))
+    note.pack(pady=(7, 12))
     evidence = text(right, 10)
+
+    def resize(event=None):
+        if right.winfo_manager() and frame.winfo_width() < 990:
+            left.pack_forget()
+        elif not left.winfo_manager():
+            left.pack(side="left", fill="y", before=center)
+
+    frame.bind("<Configure>", resize)
+
+    def drawer(show=None):
+        if show is None:
+            show = not right.winfo_manager()
+        if show:
+            right.pack(side="right", fill="y", before=center)
+        else:
+            right.pack_forget()
+        resize()
+
+    def small(parent, title, callback, accent=False):
+        return tk.Button(parent, text=title, relief="flat", bd=0, cursor="hand2", command=callback,
+                         bg=ink if accent else parent.cget("bg"), fg="white" if accent else ink,
+                         activebackground="#dfeae6", activeforeground=ink, padx=8, pady=6,
+                         font=(family, -14))
+
+    small(head, "原文与设置", drawer).pack(side="right")
+    small(head, "保存 / 改名", lambda: save()).pack(side="right", padx=6)
+    small(right, "收起  ×", lambda: drawer(False)).pack(anchor="e")
+    tk.Label(welcome, text="◉", bg="white", fg=teal, font=(family, -34)).pack()
+    tk.Label(welcome, text="今天想探索什么？", bg="white", fg=ink, font=(family, -27, "bold")).pack(pady=10)
+    hint = tk.StringVar()
+    tk.Label(welcome, textvariable=hint, bg="white", fg=muted, font=(family, -14)).pack(pady=(0, 16))
+
+    def suggest():
+        entry.delete("1.0", "end")
+        entry.insert("1.0", "排队为什么是一种社会规范？")
+        entry.focus_set()
+    small(welcome, "↗  排队为什么是一种社会规范？", suggest).pack()
+
+    def update_hint(*_):
+        hint.set(("原创示例   ·   无需联网或模型" if sample.get() else "当前书库   ·   离线检索")
+                 if mode.get() == models.SEARCH else mode.get() + "   ·   发送前逐次确认")
 
     def write(widget, value):
         widget.configure(state="normal")
@@ -142,9 +203,14 @@ def page(tabs, store, folder, pool):
         for prior in state["questions"]:
             state["query"] = topic(prior, state["query"])
         entry.delete("1.0", "end")
-        write(chat, "\n\n".join("我   " + q for q in state["questions"]) or
-              "从问题开始\n\n试问「排队为什么是一种社会规范？」\n再问「给我另一个例子」。\n\n"
-              "默认使用原创示例。取消右侧示例选项可检索教育页所选书库。")
+        write(chat, "\n\n".join("我   " + q for q in state["questions"]))
+        title_var.set(title[:14] or "新对话")
+        drawer(False)
+        update_hint()
+        if questions:
+            welcome.place_forget()
+        else:
+            welcome.place(relx=.5, rely=.48, anchor="center")
         write(evidence, "点击对话中的引文编号，查看对应章节摘录。\n\nClick a reference to locate its excerpt.")
         status.set(("已打开 · " + title if key else "临时会话 · 未保存") + "  |  " + mode.get())
         entry.focus_set()
@@ -156,6 +222,7 @@ def page(tabs, store, folder, pool):
             key = state["key"] or uuid4().hex
             history.save(key, title.strip(), state["questions"])
             state.update(key=key, title=title.strip())
+            title_var.set(title.strip()[:14])
             refresh()
             status.set("问题已保存 · Saved")
 
@@ -186,14 +253,28 @@ def page(tabs, store, folder, pool):
         evidence.see(f"{line_no}.0")
 
     def append(value, rows=()):
+        welcome.place_forget()
         chat.configure(state="normal")
-        chat.insert("end", ("\n\n" if chat.compare("end-1c", ">", "1.0") else "") + value)
+        user = value.startswith("我   ")
+        chat.tag_configure("user", justify="right", foreground=ink, background="#eaf0f2", spacing1=9, spacing3=9)
+        chat.tag_configure("answer", foreground=teal, font=(family, -14, "bold"))
+        if chat.compare("end-1c", ">", "1.0"):
+            chat.insert("end", "\n\n")
+        if user:
+            chat.insert("end", "  " + value[4:] + "  ", "user")
+        else:
+            label, _, content = value.partition("\n")
+            chat.insert("end", label, "answer")
+            if content:
+                chat.insert("end", "\n" + content)
         for i, (_, quote) in enumerate(rows):
             tag = uuid4().hex
             chat.insert("end", "\n")
             chat.insert("end", f"[{i+1}] 查看原文  ", tag)
             chat.tag_configure(tag, foreground=teal, underline=True)
-            chat.tag_bind(tag, "<Button-1>", lambda e, n=i: locate(rows, n))
+            chat.tag_bind(tag, "<Enter>", lambda e: chat.configure(cursor="hand2"))
+            chat.tag_bind(tag, "<Leave>", lambda e: chat.configure(cursor="arrow"))
+            chat.tag_bind(tag, "<Button-1>", lambda e, n=i: (drawer(True), locate(rows, n)))
             chat.insert("end", quote)
         chat.configure(state="disabled")
         chat.see("end")
@@ -224,6 +305,9 @@ def page(tabs, store, folder, pool):
 
     def switch(*_):
         stop()
+        if mode.get() != models.SEARCH:
+            drawer(True)
+        update_hint()
         state.update(turns=[], rows=(), last="", query="", offset=0)
         write(evidence, "切换服务或模型已清空待发送上下文。历史记录不会自动转发。")
         status.set(mode.get() + " · 已重置上下文")
@@ -334,18 +418,27 @@ def page(tabs, store, folder, pool):
         button(bar, "确认发送一次", confirm, True)
         button(bar, "取消", review.destroy)
 
-    button(row(left), "＋ 新建临时会话", reset, True)
-    button(row(left), "保存问题 / 改名", save)
-    tk.Label(left, text="搜索标题", bg="white", fg=teal).pack(anchor="w")
-    ttk.Entry(left, textvariable=term).pack(fill="x", pady=4)
-    tk.Checkbutton(left, text="显示归档", variable=archived, command=refresh, bg="white").pack(anchor="w")
-    controls = row(left)
-    button(controls, "打开", lambda: manage("open"))
-    button(controls, "归档/恢复", lambda: manage("archive"))
-    button(row(left), "删除选中会话", lambda: manage("delete"))
+    tk.Label(left, text="◉  文明穹顶", bg=rail, fg=ink, anchor="w",
+             font=(family, -19, "bold")).pack(fill="x", pady=(4, 18))
+    small(left, "＋   新建对话", reset, True).pack(fill="x", pady=(0, 12))
+    for i, label in enumerate(("教育与书库", "个人日志", "物资盘点", "日常清单", "资料助手")):
+        nav = small(left, "   " + label, lambda target=i: tabs.select(target))
+        nav.configure(anchor="w")
+        nav.pack(fill="x")
+    tk.Frame(left, height=1, bg="#e1e4e7").pack(fill="x", pady=12)
+    tk.Label(left, text="历史会话", bg=rail, fg=muted, font=(family, -13)).pack(anchor="w")
+    tk.Entry(left, textvariable=term, relief="flat", highlightthickness=1,
+             highlightbackground="#e0e4e7", highlightcolor=teal).pack(fill="x", pady=8, ipady=3)
+    tk.Checkbutton(left, text="显示归档", variable=archived, command=refresh, bg=rail,
+                   fg=muted).pack(anchor="w")
+    controls = tk.Frame(left, bg=rail)
+    controls.pack(side="bottom", fill="x")
+    for label, action in (("打开", "open"), ("归档", "archive"), ("删除", "delete")):
+        small(controls, label, lambda a=action: manage(a)).pack(side="left", expand=True)
     listing.pack(fill="both", expand=True)
     listing.bind("<Double-Button-1>", lambda e: manage("open"))
     term.trace_add("write", refresh)
+    bar = row(compose)
     mode = tk.StringVar(value=models.SEARCH)
     local_alias = tk.StringVar(value="local")
     cloud_alias = tk.StringVar()
@@ -354,8 +447,8 @@ def page(tabs, store, folder, pool):
     choices = [models.SEARCH, models.LOCAL]
     if models.cloud_enabled():
         choices.append(models.CLOUD)
-    picker = ttk.Combobox(right, values=choices, textvariable=mode, state="readonly")
-    picker.pack(fill="x", pady=5)
+    picker = ttk.Combobox(bar, width=14, values=choices, textvariable=mode, state="readonly")
+    picker.pack(side="left", padx=4)
     for label, variable in [("本机模型 ID", local_alias), ("本机端口", port)]:
         line = row(right)
         tk.Label(line, text=label, bg="white").pack(side="left")
@@ -369,23 +462,32 @@ def page(tabs, store, folder, pool):
     context.pack(anchor="w")
     for setting in (mode, local_alias, port, cloud_alias):
         setting.trace_add("write", switch)
-    tk.Label(right, bg="white", text="下方仅用于查书选文 · 端口 8080", fg=teal).pack(anchor="w")
+    tk.Label(right, bg="white", text="查书选文  /  端口 8080", fg=teal).pack(anchor="w", pady=(10, 0))
     tk.Checkbutton(right, text="原创示例 · 切换会清空临时对话", bg="white",
                    variable=sample, command=reset).pack(anchor="w", pady=6)
     model_bar = row(right)
     ttk.Entry(model_bar, textvariable=alias, width=10).pack(side="left")
     button(model_bar, "本机模型选文…", model)
     evidence.pack(fill="both", expand=True)
-    tk.Label(center, textvariable=status, anchor="w", bg="white", fg=teal, wraplength=300).pack(fill="x", pady=6)
-    chat.pack(fill="both", expand=True)
-    entry.pack(fill="x", pady=8)
-    bar = row(center)
-    button(bar, "停止接收", stop)
-    button(bar, "重试", lambda: ask(retry=True))
-    button(bar, "发送 Enter", ask, True)
+    small(bar, "发送 Enter", ask, True).pack(side="right")
+    small(bar, "重试", lambda: ask(retry=True)).pack(side="right")
+    small(bar, "停止", stop).pack(side="right")
     entry.bind("<Return>", ask)
     entry.bind("<Shift-Return>", lambda event: (entry.insert("insert", "\n"), "break")[1])
     folder.trace_add("write", lambda *_: reset() if not sample.get() else None)
     refresh()
     reset()
-    tabs.select(0)
+    style = ttk.Style(tabs)
+    style.layout("Focus.TNotebook.Tab", [])
+    banner = tabs.master.winfo_children()[0]
+
+    def focus_layout(event=None):
+        if tabs.select() == str(frame):
+            banner.pack_forget()
+            tabs.configure(style="Focus.TNotebook")
+        else:
+            banner.pack(fill="x", before=tabs)
+            tabs.configure(style="TNotebook")
+    tabs.bind("<<NotebookTabChanged>>", focus_layout, add="+")
+    tabs.select(frame)
+    focus_layout()
