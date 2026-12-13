@@ -15,6 +15,8 @@ This repository contains source code, tests, synthetic examples, and safety
 boundaries. It does **not** distribute books, translations, model weights,
 indexes, voices, portraits, account data, or generated media.
 
+**Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
+
 ## Product roadmap · 中文优先，逐步覆盖联合国六种正式语文
 
 The released v1.1.0 desktop prototype supports local evidence selection. The following work is planned. We will complete Simplified Chinese workflows first and maintain existing English features. After Chinese usability testing, we will validate full English parity. French, Russian, Spanish and Arabic will follow one at a time, in an order determined by user demand and validation capacity. Six-language support is a goal.

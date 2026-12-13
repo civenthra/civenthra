@@ -1,5 +1,7 @@
 # Support
 
+**项目联系邮箱 / Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
+
 Use GitHub issues for reproducible, non-sensitive defects in the latest release.
 Include the operating system, Python version, command, expected result, and a
 minimal synthetic reproduction. Remove local paths, book text, account data,
