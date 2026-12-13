@@ -33,12 +33,12 @@ function Terrain(){
  {Array.from({length:32},(_,i)=><path key={i} d={`M-20 ${30+i*6} C165 ${-35+i*10} 240 ${210-i*1.6} 485 ${155+i*3} S825 ${12+i*8} 970 ${83+i*4} S1130 ${-10+i*7} 1220 ${23+i*7}`}/>)}
  </svg>
 }
-type Mode='demo'|'library'|'local'
+type Mode='tools'|'demo'|'library'|'local'
 type Source=[string,string]
-type Turn={q:string,a:string,refs:Source[],error?:string,mode:Mode}
+type Turn={ticket?:string,q:string,a:string,refs:Source[],error?:string,mode:Mode}
 type History={id:string,title:string,questions:string[]}
 type Draft={mode:Mode,question:string,model:string,port:string,history:Source[],attachment:string,topic:string,offset:number}
-const modes={demo:'离线示例',library:'我的书库',local:'本机模型'}
+const modes={demo:'离线示例',library:'我的书库',local:'本机模型',tools:'对话工具'}
 const samples=['排队为什么是一种社会规范？','诊所是怎样安排等候顺序的？','有人插队时，大家会怎么做？']
 function inline(s:string){
  return s.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((v,i)=>v.startsWith('**')?<strong key={i}>{v.slice(2,-2)}</strong>:v.startsWith('`')?<code key={i}>{v.slice(1,-1)}</code>:v)
@@ -81,7 +81,7 @@ function App(){
  }
  function switchMode(next:Mode){
   if(next===mode){if(innerWidth<=820)setSide(false);return}
-  forget();setMode(next);setPanel(next==='local'?'settings':'')
+  forget();setNotice('');setMode(next);setPanel(next==='local'?'settings':'')
   if(innerWidth<=820)setSide(false)
  }
  function persist(list:History[]){
@@ -107,8 +107,28 @@ function App(){
    attach({name:f.name,text});setNotice('已加入本机模型草稿，尚未发送')
   }catch{setNotice('请使用 6000 字以内的 UTF-8 纯文本')}
  }
+ async function tool(question:string,ticket?:string,confirmed?:boolean){
+  if(current.current)return
+  const controller=new AbortController()
+  current.current=controller;setBusy(true);if(!ticket)setQ('')
+  const old=ticket?turns.slice(0,-1):turns
+  const t:Turn={q:question,a:confirmed?'执行中，离开页面不会中止已确认的任务。':'',refs:[],mode:'tools'}
+  setTurns([...old,t])
+  try{
+   const r=await fetch('/api/tools',{method:'POST',headers:{'Content-Type':'application/json',
+    'X-Civenthra-Token':document.querySelector<HTMLMetaElement>('meta[name="token"]')!.content},
+    body:JSON.stringify(ticket?{ticket,confirmed}:{question}),signal:controller.signal})
+   const data=await r.json()
+   t.a=data.summary||'';t.ticket=data.ticket;t.error=data.error
+  }catch{
+   t.a='';t.error='连接中断，请核对任务结果再重试。'
+  }finally{
+   if(current.current===controller){setTurns([...old,{...t}]);current.current=null;setBusy(false)}
+  }
+ }
  function submit(){
   if(!q.trim()||busy||review)return
+  if(mode==='tools')return void tool(q.trim())
   const draft={mode,question:q.trim(),model:model.trim(),port,history:carry?tail.current.slice(-3):[],
     attachment:attachment.text,topic:topic.current,offset:offset.current}
   if(mode==='local')setReview(draft)
@@ -170,28 +190,31 @@ function App(){
  <button className="new" onClick={()=>reset()}><Icon name="pen"/>新建对话<kbd>＋</kbd></button>
  <label className="search"><Icon name="search"/><input aria-label="搜索会话" placeholder="搜索历史会话" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
  <small>工作空间</small>
- {(['demo','library','local'] as Mode[]).map((m,i)=><button key={m} disabled={busy} className={'nav '+(mode===m?'active':'')} onClick={()=>switchMode(m)}>
- <Icon name={(['chat','book','chip'] as SymbolName[])[i]}/>{modes[m]}{mode===m&&<i/>}</button>)}
+ {(['demo','library','local','tools'] as Mode[]).map((m,i)=><button key={m} disabled={busy} className={'nav '+(mode===m?'active':'')} onClick={()=>switchMode(m)}>
+ <Icon name={(['chat','book','chip','tune'] as SymbolName[])[i]}/>{modes[m]}{mode===m&&<i/>}</button>)}
  <small>本页暂存的问题</small>
  <div className="history">{history.filter(h=>h.title.toLowerCase().includes(filter.toLowerCase())).map(h=><div className={active===h.id?'active':''} key={h.id}>
  <button onClick={()=>reset(h)}>{h.title}</button><button title="删除" onClick={()=>{if(confirm('从浏览器删除这组问题？')&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
  {!history.length&&<p>关闭标签页后清除</p>}</div>
  <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>模型设置</button>
- <div className="foot">CIVENTHRA <span>v1.3.2</span></div></aside></>}
+ <div className="foot">CIVENTHRA <span>v1.4.0</span></div></aside></>}
  <main>
  <header>{!side&&<button title="打开侧栏" onClick={()=>setSide(true)}><Icon name="side"/></button>}
  <strong>{home?'新对话':turns[0].q}</strong><div className="spacer"/>
- <span className="badge"><i/>{mode==='local'?'本机回环':'离线模式'}</span>
+ <span className="badge"><i/>{mode==='local'?'本机回环':mode==='tools'?'逐次确认':'离线模式'}</span>
  {!home&&<button title="保存问题" disabled={busy} onClick={save}><Icon name="save"/></button>}
  <button title="切换主题" onClick={()=>setDark(!dark)}><Icon name={dark?'sun':'moon'}/></button>
  <button title="模型设置" onClick={()=>setPanel(panel==='settings'?'':'settings')}><Icon name="tune"/></button>
  </header>
  {home?<><Terrain/><div className="hero"><div className="mark"><Planet/></div><h1>今天想探索什么？</h1>
- <p>{mode==='demo'?'从一段原文开始，试试离线对话。':mode==='library'?'检索已入库的原著，逐条核对出处。':'连接本机模型，发送前逐次确认。'}</p></div></>:
+ <p>{mode==='tools'?'先预览范围与费用，确认后执行一次。':mode==='demo'?'从一段原文开始，试试离线对话。':mode==='library'?'检索已入库的原著，逐条核对出处。':'连接本机模型，发送前逐次确认。'}</p></div></>:
  <section className="thread" ref={messages}>{turns.map((t,i)=><article key={i}>
  <div className="question">{t.q}</div>
- <div className="by"><Planet/>{t.mode==='local'?'模型生成 · 未经核实':t.mode==='demo'?'原创示例':'书库原文'}</div>
+ <div className="by"><Planet/>{t.mode==='tools'?(t.ticket&&i===turns.length-1&&mode==='tools'?'待确认 · 5 分钟内有效':'对话工具'):t.mode==='local'?'模型生成 · 未经核实':t.mode==='demo'?'原创示例':'书库原文'}</div>
  {t.mode==='local'?<Markdown text={t.a}/>:t.a&&<p>{t.a}</p>}
+ {t.ticket&&i===turns.length-1&&mode==='tools'&&!busy&&<div className="tools">
+ <button onClick={()=>void tool(t.q,t.ticket,false)}>取消</button>
+ <button className="new" onClick={()=>void tool(t.q,t.ticket,true)}>确认执行一次</button></div>}
  {t.refs.map(([label,text],j)=><div key={j}><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('sources')}}><Icon name="book"/>{label}<Icon name="arrow"/></button></div>)}
  {busy&&i===turns.length-1&&<span className="pulse">●</span>}
  {t.error&&<p className="error">{t.error}</p>}
@@ -201,7 +224,7 @@ function App(){
  <div className="dock">
  <div className="compose">
  {attachment.name&&<button className="cite" onClick={()=>attach({name:'',text:''})}><Icon name="file"/>{attachment.name}<Icon name="close"/></button>}
- <textarea rows={2} aria-label="输入问题" placeholder={mode==='local'?'向本机模型提问，或拖入文本文件…':mode==='demo'?'输入你的问题，试试「排队为什么是一种社会规范？」':'输入书库检索词…'}
+ <textarea rows={2} aria-label="输入问题" placeholder={mode==='tools'?'搜索书库 月球、翻译 #1 或导出译文 #1…':mode==='local'?'向本机模型提问，或拖入文本文件…':mode==='demo'?'输入你的问题，试试「排队为什么是一种社会规范？」':'输入书库检索词…'}
  value={q} ref={input} maxLength={1000} onChange={e=>setQ(e.target.value)}
  onCompositionStart={()=>composing.current=true} onCompositionEnd={()=>composing.current=false}
  onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!composing.current&&e.keyCode!==229){e.preventDefault();submit()}}}/>
@@ -210,11 +233,12 @@ function App(){
  <button title="加入本机模型草稿 · TXT / MD" disabled={busy} onClick={()=>file.current?.click()}><Icon name="plus"/></button>
  <label className="mode"><Icon name={mode==='local'?'chip':'book'}/>{modes[mode]}<Icon name="down"/>
  <select aria-label="对话模式" disabled={busy} value={mode} onChange={e=>switchMode(e.target.value as Mode)}>{Object.entries(modes).map(([key,v])=><option key={key} value={key}>{v}</option>)}</select></label>
- <div className="spacer"/><button className="send" disabled={!busy&&!q.trim()} aria-label={busy?'停止':'发送'} onClick={busy?cancel:submit}><Icon name={busy?'stop':'up'}/></button>
+ <div className="spacer"/><button className="send" disabled={busy?mode==='tools':!q.trim()} aria-label={busy?(mode==='tools'?'处理中':'停止'):'发送'} onClick={busy?cancel:submit}><Icon name={busy?'stop':'up'}/></button>
  </div></div>
+ {home&&mode==='tools'&&<div className="examples">{['搜索书库 月球','翻译 #1','导出原文 #1','采集目录 光学'].map(v=><button key={v} onClick={()=>{setQ(v);input.current?.focus()}}>{v}<Icon name="arrow"/></button>)}</div>}
  {home&&mode==='demo'&&<div className="examples">{['理解社会规范','换个生活场景','观察插队现象'].map((label,i)=><button key={i} onClick={()=>{setQ(samples[i]);input.current?.focus()}}>{label}<Icon name="arrow"/></button>)}</div>}
  </div>
- <footer>{mode==='local'?'仅连接本机服务 · 请核对生成内容':'本机检索 · 不调用模型'}　·　Shift + Enter 换行</footer>
+ <footer>{mode==='tools'?'仅执行指定工具 · 联网默认关闭':mode==='local'?'仅连接本机服务 · 请核对生成内容':'本机检索 · 不调用模型'}　·　Shift + Enter 换行</footer>
  </main>
  {panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
  {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p></article>):<fieldset disabled={busy}>

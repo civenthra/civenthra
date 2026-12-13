@@ -71,7 +71,7 @@ fieldset input:not([type=checkbox]){display:block;width:100%;padding:9px;border:
 fieldset small{padding:0}fieldset p{color:var(--muted);font-size:13px}
 dialog{border:1px solid var(--line);border-radius:20px;background:var(--paper);color:var(--ink);padding:22px;width:min(600px,92%)}
 dialog::backdrop,.scrim{background:#0b1b2759}dialog h2{margin:0}dialog pre{max-height:45vh}dialog .tools{justify-content:end}
-dialog .tools button:first-child{border-radius:10px}
+article .tools button:first-child,dialog .tools button:first-child{border-radius:10px}
 .drop,.toast{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--paper);padding:12px 20px;border-radius:14px}
 .drop{inset:18px;display:grid;place-items:center;opacity:.93}.toast{top:12px;left:50%;transform:translateX(-50%)}
 .scrim{display:none}

@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
+- Preview and confirm Chinese tool requests for local search, resumable translation and JSONL export.
+- Opt in to bounded OpenAlex metadata and manually reviewed downloads. Network tools are disabled by default.
+
 ## [1.3.2] - 2026-12-13
 
 - Add an optional local React workspace with offline source navigation, reviewed text attachments, streaming local chat and light/dark themes.
