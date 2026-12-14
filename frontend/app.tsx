@@ -493,7 +493,7 @@ function App(){
  <button onClick={()=>reset(h)}>{h.title}</button><button title="删除" onClick={()=>{if(confirm('从浏览器删除这组问题？')&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
  {!history.length&&<p>关闭标签页后清除</p>}</div>
  <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>模型设置</button>
- <div className="foot">CIVENTHRA <span>v1.8.0</span></div></aside></>}
+ <div className="foot">CIVENTHRA <span>v1.9.0</span></div></aside></>}
  <main>
  <header>{!side&&<button title="打开侧栏" onClick={()=>setSide(true)}><Icon name="side"/></button>}
  <strong>{home?'新对话':turns[0].q}</strong><div className="spacer"/>

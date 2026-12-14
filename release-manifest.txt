@@ -136,8 +136,14 @@ xiaoya_tts.py
 启动语音服务.bat
 civenthra/lesson.py
 civenthra/studio.py
+civenthra/drill.py
+civenthra/recovery.py
+civenthra/offline_kit.py
 tests/test_lesson.py
 tests/test_studio.py
+tests/test_drill.py
+tests/test_recovery.py
+tests/test_offline_kit.py
 civenthra/lesson_player.py
 tests/test_lesson_player.py
 civenthra/lesson_media.py

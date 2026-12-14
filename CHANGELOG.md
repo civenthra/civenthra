@@ -5,6 +5,12 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-14
+
+- Verify removable media and install isolated WebChat versions side by side.
+- Rehearse offline study workflows and recover private graph and classroom databases to new directories.
+- Physical isolation and the 72-hour acceptance run remain unverified.
+
 ## [1.8.0] - 2026-12-14
 
 - Review and export six classroom segments with local captions, sources and optional authorized media.
