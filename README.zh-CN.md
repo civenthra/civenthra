@@ -15,6 +15,38 @@
 
 **项目联系邮箱** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v1.9.0 断网演练工具预览
+
+在可信的 v1.9 源码根目录使用已安装的 Python 3.11–3.13。短测无需模型和网络。首次测试先运行 `python -m civenthra.drill check`。每次使用临时合成数据，验证进程内 DNS/TCP 拦截、示例检索、课堂答题、六段图文课、知识图谱和恢复摘要，不读取个人书库。
+
+### 从移动介质安装和回滚
+
+将发行版 wheel 和同目录的 `SHA256SUMS` 带到离线机。另从可信渠道核对 wheel 的 SHA-256，不要只相信介质本身。在 PowerShell 运行以下命令，按实际位置调整路径。
+
+```powershell
+$wheel = 'D:\kit\civenthra_local-1.9.0-py3-none-any.whl'
+$hash = Read-Host '输入已独立核对的 wheel SHA-256'
+python -m civenthra.offline_kit verify --wheel $wheel --sha256 $hash
+python -m civenthra.offline_kit install --wheel $wheel --sha256 $hash --target .\app-190
+python -m civenthra.offline_kit run --target .\app-190 --sha256 $hash --workspace .\study-190
+```
+
+每次安装使用新目录，保留旧目录。回滚时关闭工作台，使用旧目标、旧摘要及对应的独立数据副本运行 `run`，不要将新版数据库直接交给旧版。可追加 `--assets 清单路径 --assets-sha256 可信清单摘要` 核验模型和资料。每行写 SHA-256、两个空格及同目录文件名。只核验，不复制或启动模型。
+
+### 备份、验证与恢复
+
+先停止写入，使用未占用的新目录。仅备份工作区中已有的知识图谱与课堂数据库，至少需要一个。备份为明文，校验摘要不证明来源可信。书库、模型、日志、视频、导出文件和凭证不在其中。恢复后要重新提供匹配的书库才能继续原章节。
+
+```powershell
+python -m civenthra.drill backup .\study-190 .\snapshot-01
+python -m civenthra.drill verify .\snapshot-01
+python -m civenthra.drill restore .\snapshot-01 .\restored-01
+```
+
+### 长时演练
+
+在干净的物理断网机器上安装后，运行 `python -m civenthra.drill check --hours 72 --report drill-72h.jsonl`，每五分钟抽测一次，报告必须使用新文件。仅在信任已启动的本机服务时追加 `--model local --port 8080`，每轮发送一句合成问题。不使用云端。另行保留系统网络审计记录，检查休眠、重启和采样空缺。程序的完成标记只代表合成任务完成，不能证明整机无外联。72 小时物理断网验收尚未完成。
+
 ## v1.8.0 一分钟课件预览
 
 安装后双击 `WebChat.bat`，选择「互动课堂」→「开始示例课」或打开已入库并建索引的章节，再点击「一分钟课件」。逐段核对原文、修改讲稿和场景描述，点击「核对导出」→「确认导出」。共六段，每段十秒。书库章节按模板摘取片段，讲稿可能截短或重复，请人工修订。编辑只用于本次导出。
