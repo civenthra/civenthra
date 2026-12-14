@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import __version__, airgap, conversation, memory, models, progress, recovery, studio
+from . import __version__, airgap, conversation, life, memory, models, progress, recovery, studio
 
 
 def require(condition, task):
@@ -39,18 +39,29 @@ def exercise(root, model=None, port=8080):
                     right="社会规范", label=rows[0][0], quote=rows[0][1])
         saved = memory.Store(source).request(dict(op="save", item=item, confirmed=True))
         snapshot, target = root / "backup", root / "restored"
-        manifest = recovery.backup(source, snapshot)
+        day = "2026-12-14"
+        notes = life.request(source, dict(op="log", confirmed=True, note="合成演练记录"))
+        for unit in ("张", "包"):
+            life.request(source, dict(op="count", name="纸", unit=unit, amount=2, minimum=1, confirmed=True))
+        life.request(source, dict(op="mark", day=day, index=0, done=True, confirmed=True))
+        manifest = recovery.backup(source, snapshot, include_life=True)
         require(recovery.verify(snapshot) == manifest, "snapshot digest")
         start = time.monotonic()
         require(recovery.restore(snapshot, target) == manifest, "restore digest")
         elapsed = round((time.monotonic() - start) * 1000, 2)
         require(memory.Store(target).request(dict(op="rebuild")) == saved, "graph restore")
         require(progress.request(target, dict(demo, op="open"))["completed"] == [0], "progress restore")
+        def records(tab):
+            return life.request(target, dict(op="list", tab=tab, day=day))
+
+        require(records("journal") == notes, "journal restore")
+        require({s["unit"] for s in records("stock")["supplies"]} == {"张", "包"}, "inventory restore")
+        require(records("tasks")["tasks"][0]["done"], "checklist restore")
         if model:
             prompt = models.prepare(models.LOCAL, model, port, "用一句话说明排队的意义。")
             require(models.generate(prompt).strip(), "local model")
         return dict(guard="process-only", retrieval="demo", classroom="pass", captions=len(cuts),
-                    recovery="pass", restore_ms=elapsed, model="local-response" if model else "not-tested",
+                    recovery="pass", life="pass", restore_ms=elapsed, model="local-response" if model else "not-tested",
                     physical_isolation="unverified", cloud="disabled")
 
 
@@ -97,6 +108,10 @@ def main(argv=None):
     for action in ("backup", "verify", "restore"):
         cmd = commands.add_parser(action)
         cmd.add_argument("source", type=Path)
+        if action == "backup":
+            options = cmd.add_mutually_exclusive_group()
+            options.add_argument("--include-life", action="store_true", help="include private journal, stock and tasks")
+            options.add_argument("--desktop-folder", type=Path, help="import legacy desktop records into the snapshot")
         if action != "verify":
             cmd.add_argument("destination", type=Path)
     args = parser.parse_args(argv)
@@ -111,7 +126,8 @@ def main(argv=None):
                 run(0, None, args.model, args.port)
         else:
             if args.action == "backup":
-                recovery.backup(args.source, args.destination)
+                recovery.backup(args.source, args.destination, include_life=args.include_life,
+                                desktop=args.desktop_folder)
             elif args.action == "verify":
                 recovery.verify(args.source)
             else:

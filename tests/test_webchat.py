@@ -248,3 +248,26 @@ def test_classroom_token_and_no_model(serve, tmp_path, monkeypatch):
     assert json.loads(raw)["exercises"]
     assert serve("/api/classroom", dict(body, model="local"), **headers)[0] == 400
     assert not list(tmp_path.iterdir())
+
+
+def test_private_life_data_stays_out_of_chat(serve, monkeypatch, tmp_path):
+    headers = token(serve)
+    route = "/api/life"
+    body = dict(op="log", note="未公开的日记内容", confirmed=True)
+    assert serve(route, body)[0] == 403
+    assert serve(route, dict(body, confirmed=False), **headers)[0] == 400
+    assert not list(tmp_path.iterdir())
+    status, response, raw = serve(route, body, **headers)
+    assert status == 200 and response["Cache-Control"] == "no-store"
+    assert json.loads(raw)["notes"][0]["note"] == body["note"]
+    calls = []
+
+    def model(request):
+        calls.append(request.preview())
+        yield "示例回答"
+
+    monkeypatch.setattr(webchat, "stream", model)
+    assert not calls
+    serve("/api/chat", dict(mode="local", question="排队", confirmed=True), **headers)
+    assert len(calls) == 1 and body["note"] not in calls[0]
+    assert not json.loads(serve("/api/memory", {"op": "list"}, **headers)[2])["items"]

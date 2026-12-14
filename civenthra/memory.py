@@ -55,11 +55,11 @@ def _snapshot(db):
     return dict(items=items, nodes=len(nodes), links=len(items))
 
 
-def private_database(workspace, name="knowledge.sqlite3"):
-    if name not in ("knowledge.sqlite3", "classroom.sqlite3"):
+def private_database(workspace, name="knowledge.sqlite3", *, desktop=False):
+    if name not in ("knowledge.sqlite3", "classroom.sqlite3", "workspace.sqlite3"):
         raise ValueError(UNAVAILABLE)
     root = workspace.absolute()
-    path = root / ".private" / name
+    path = (root if desktop else root / ".private") / name
     for entry in (root, path.parent, path, *(Path(str(path) + s) for s in ("-journal", "-wal", "-shm"))):
         if entry.is_symlink() or entry.resolve() != entry:
             raise ValueError(UNAVAILABLE)

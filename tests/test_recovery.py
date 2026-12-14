@@ -112,3 +112,28 @@ def test_empty_or_linked_input(tmp_path, source):
     with pytest.raises(ValueError):
         recovery.backup(source, dest)
     assert not dest.exists()
+
+
+def test_life_opt_in_and_legacy_migration(source, tmp_path):
+    from civenthra import drill, workspace
+
+    desktop = tmp_path / "desktop"
+    old = workspace.Records(desktop)
+    old.log("合成观察")
+    old.count("纸", "张", 3, 4)
+    old.count("纸", "包", 2, 1)
+    old.mark("2026-12-14", 1, True)
+    snapshot, new = tmp_path / "move", tmp_path / "new"
+    drill.main(["backup", str(source), str(snapshot), "--desktop-folder", str(desktop)])
+    drill.main(["verify", str(snapshot)])
+    drill.main(["restore", str(snapshot), str(new)])
+    copied = workspace.Records(new / ".private")
+    assert old.notes() == copied.notes()
+    assert old.supplies() == copied.supplies() and len(old.supplies()) == 2
+    assert copied.completed("2026-12-14") == {1}
+    assert copied.completed("2026-12-15") == set()
+    assert recovery.LIFE not in recovery.backup(new, tmp_path / "ordinary")["files"]
+    assert recovery.LIFE in recovery.backup(new, tmp_path / "all", include_life=True)["files"]
+    with pytest.raises(ValueError):
+        recovery.backup(new, tmp_path / "merge", desktop=desktop)
+    assert not (tmp_path / "merge").exists()

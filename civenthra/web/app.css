@@ -163,3 +163,18 @@ aside{overflow-y:auto}
 .media-cut div{flex:1;min-width:0}
 .media-cut details{margin-top:0;border:0;padding:0;font-size:13px;color:var(--muted)}
 .media-cut p{margin-bottom:4px}
+
+.life-tabs{display:flex;background:var(--hover);padding:4px;border-radius:12px;margin-top:16px}
+.life-tabs button{flex:1;padding:7px 0}
+.life-tabs [aria-pressed=true]{background:var(--paper);color:var(--accent);font-weight:600;box-shadow:0 1px 4px #0001}
+.life small{font-size:12px;color:var(--muted)}
+.life .class-row label,.life .class-row>input:not([type=checkbox]){margin:0}
+.life .class-row button{flex:none}
+.life article,.life label.life-item{padding:14px 0;border-top:1px solid var(--line);font-size:14px}
+.life-note{white-space:pre-wrap;margin-top:5px}
+.life-count,.life label.life-item{display:flex;gap:10px;align-items:flex-start}
+.life-count{justify-content:space-between}
+.life-count b,.life-item:has(input:checked){color:var(--accent)}
+.life label.life-item{margin:10px 0 0;cursor:pointer}
+.life-item input{width:17px;height:17px;flex:none;margin:3px 0;accent-color:var(--accent)}
+.life-item small{display:block;margin-top:4px}

@@ -17,13 +17,19 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v2.0.0-rc.1 Chinese workbench release candidate
+
+Run `python -m civenthra.webchat --workspace study-20` from trusted candidate sources with Python 3.11–3.13. **生活记录** adds private text journals, inventory by name and unit, and dated checklists. The web interface does not submit these records to models. Use a separate protected workspace. The plaintext database is `.private/workspace.sqlite3`.
+
+Stop writers. To opt into life records use `python -m civenthra.drill backup study-20 copy-20 --include-life`. For legacy desktop data use `--desktop-folder PATH` instead, pointing at the folder containing workspace.sqlite3. Existing life databases cannot be merged. Verify and restore into a new directory using this candidate. Backups can include video paths, never the media. Keep previous installs and matching data for rollback. Physical isolation for 72 hours and user acceptance remain outstanding. See the [Chinese guide](README.zh-CN.md) for setup, migration, privacy, troubleshooting and removal.
+
 ## v1.9.0 Offline drill preview
 
 From trusted v1.9 sources with Python 3.11–3.13, run `python -m civenthra.drill check` for a disposable, model-free rehearsal. Add `--hours 72 --report drill-72h.jsonl` for five-minute samples in a new report. Optional `--model local --port 8080` sends a synthetic question to a trusted local service each cycle. Process guards cannot certify physical isolation. A clean-machine 72-hour run and independent system network audit remain outstanding.
 
 For removable media, keep the wheel beside SHA256SUMS and use an independently trusted wheel digest. Run `python -m civenthra.offline_kit verify --wheel WHEEL --sha256 HASH`, then replace `verify` with `install` and append `--target NEW_DIR`. Launch with `python -m civenthra.offline_kit run --target NEW_DIR --sha256 HASH --workspace DATA`. Roll back by selecting the previous installation, trusted hash and matching data copy. Optional `--assets FILE --assets-sha256 HASH` verifies an independently pinned manifest of adjacent model or material files (SHA-256, two spaces, filename).
 
-Stop writers before `python -m civenthra.drill backup DATA SNAPSHOT`. Use `python -m civenthra.drill verify SNAPSHOT` and `python -m civenthra.drill restore SNAPSHOT NEW_DATA`. Use fresh destinations. Protect plaintext snapshots and trust their origin separately. Only knowledge and classroom databases are covered. Supply matching books separately. Models, journals, videos, exports and credentials are excluded.
+Stop writers before `python -m civenthra.drill backup DATA SNAPSHOT`. Use `python -m civenthra.drill verify SNAPSHOT` and `python -m civenthra.drill restore SNAPSHOT NEW_DATA`. Use fresh destinations. Protect plaintext snapshots and trust their origin separately. By default only knowledge and classroom databases are covered. Supply matching books separately. Models, journals, videos, exports and credentials are excluded.
 
 ## v1.8.0 One-minute media preview
 

@@ -97,3 +97,7 @@ def test_low_space_never_installs_partial_tree(tmp_path, monkeypatch):
     target = tmp_path / "new"
     _reject(["install", *args, "--target", str(target)])
     assert not target.exists() and len(list(tmp_path.iterdir())) == 1
+
+
+def test_candidate_wheel(tmp_path):
+    assert kit.main(["verify", *_release(tmp_path, "2.0.0rc1")]) == 0
