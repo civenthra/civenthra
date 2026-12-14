@@ -11,7 +11,7 @@ import zipfile
 
 from .authorizations import file_sha256
 
-WHEEL = re.compile(r"civenthra_local-(\d+\.\d+\.\d+)-py3-none-any\.whl")
+WHEEL = re.compile(r"civenthra_local-(\d+\.\d+\.\d+(?:rc\d+)?)-py3-none-any\.whl")
 MAX_BYTES = 64 * 1024 * 1024
 
 

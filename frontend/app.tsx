@@ -16,6 +16,7 @@ const paths = {
   stop:'M6 6h12v12H6z', save:'M6 3h12v18l-6-4-6 4z',
   copy:'M8 8h12v13H8zM4 16V3h12', trash:'M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3',
   school:'M2 9 12 4 22 9 12 14Z M6 11V17Q12 21 18 17V11 M22 9V16',
+  life:'M5 3H19V21H5ZM3 7H7M3 12H7M3 17H7M10 8H16M10 12H15',
   graph:'M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm14 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM10 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 7l8 4m-6 7 6-4M6 9l1 7',
   team:'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 20v-1q0-5 8-5t8 5v1M18 5q5 3 0 6M20 15q3 1 3 5',
   chat:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-5 3V6q0-2 1-2Z'
@@ -327,9 +328,92 @@ function Classroom({close}:{close:()=>void}){
  </fieldset>
  </section>
 }
+const lifeTabs={journal:'日志',stock:'物资',tasks:'每日清单'}
+type LifeTab=keyof typeof lifeTabs
+type LifeData={
+ notes?:{stamp:string,note:string,hasVideo:boolean}[]
+ supplies?:{stamp:string,name:string,unit:string,amount:number,minimum:number}[]
+ tasks?:{title:string,detail:string,done:boolean}[]
+}
+function today(){
+ const d=new Date()
+ return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
+}
+function LifePanel({close}:{close:()=>void}){
+ const [tab,switchTab]=useState<LifeTab>('journal'),[day,setDay]=useState(today)
+ const [data,show]=useState<LifeData>({}),[busy,setBusy]=useState(false),[error,fail]=useState('')
+ const [term,search]=useState(''),[filter,setFilter]=useState(''),[note,write]=useState('')
+ const serial=useRef(0)
+ async function request(change?:Record<string,unknown>){
+  const id=++serial.current
+  fail('');setBusy(true)
+  if(!change)show({})
+  try{
+   const result=await fetch('/api/life',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',
+    'X-Civenthra-Token':document.querySelector<HTMLMetaElement>('meta[name="token"]')!.content},
+    body:JSON.stringify(change?{...change,confirmed:true}:{op:'list',tab,day,...(tab==='journal'?{term:filter}:{})})})
+   const value=await result.json()
+   if(!result.ok)throw Error(value.error||'请重新打开生活记录。')
+   if(change&&'BroadcastChannel' in window){
+    const channel=new BroadcastChannel('civenthra.life.changed')
+    channel.postMessage(tab);channel.close()
+   }
+   if(id!==serial.current)return
+   show(value)
+   if(change?.op==='log'){write('');search('');setFilter('')}
+  }catch(err){
+   if(id===serial.current)fail(err instanceof Error?err.message:'请核对本机记录后重试。')
+  }finally{if(id===serial.current)setBusy(false)}
+ }
+ useEffect(()=>{
+  void request()
+  const updates='BroadcastChannel' in window?new BroadcastChannel('civenthra.life.changed'):null
+  if(updates)updates.onmessage=e=>{if(e.data===tab)void request()}
+  return ()=>{serial.current++;updates?.close()}
+ },[tab,day,filter])
+ const stamp=(value:string)=>value.slice(0,16).replace('T',' ')
+ return <section className="panel knowledge life" aria-label="生活记录">
+ <header><Icon name="life"/><strong>生活记录</strong><div className="spacer"/>
+ <button aria-label="关闭" onClick={close}><Icon name="close"/></button></header>
+ <div className="life-tabs">{(Object.keys(lifeTabs) as LifeTab[]).map(k=>
+ <button key={k} aria-pressed={tab===k} onClick={()=>switchTab(k)}>{lifeTabs[k]}</button>)}</div>
+ <p>本机明文保存 · 不发送给模型</p>
+ {error&&<div role="alert" className="error">{error}</div>}
+ <fieldset disabled={busy}>
+ {tab==='journal'?<>
+ <form onSubmit={e=>{e.preventDefault();void request({op:'log',note:note.trim()})}}>
+ <textarea aria-label="日志内容" required maxLength={4000} rows={4} placeholder="记录今天的变化、疑问和明天的计划…" value={note} onChange={e=>write(e.target.value)}/>
+ <div className="class-row"><small>{note.length} / 4000</small><div className="spacer"/><button className="new" disabled={!note.trim()}>保存日志</button></div></form>
+ <form className="class-row" onSubmit={e=>{e.preventDefault();if(term.trim()===filter)void request();else setFilter(term.trim())}}>
+ <input aria-label="搜索日志" maxLength={100} placeholder="按关键词查找日志" value={term} onChange={e=>search(e.target.value)}/>
+ <button><Icon name="search"/>搜索</button></form>
+ {data.notes?.map((n,i)=><article key={i}><small>{stamp(n.stamp)}{n.hasVideo&&' · 已关联本机视频'}</small>
+ <div className="life-note">{n.note}</div></article>)}
+ {data.notes?.length===0&&<p>{filter?'没有匹配的日志。':'还没有日志。'}</p>}
+ </>:tab==='stock'?<>
+ <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget)
+ void request({op:'count',name:f.get('name'),unit:f.get('unit'),amount:Number(f.get('amount')),minimum:Number(f.get('minimum'))})}}>
+ <div className="class-row"><label>物资名称<input required name="name" maxLength={100} placeholder="如 饮用水"/></label>
+ <label>单位<input required name="unit" maxLength={30} placeholder="如 瓶"/></label></div>
+ <div className="class-row"><label>当前数量<input required type="number" name="amount" min="0" max="1000000000000" step="any"/></label>
+ <label>提醒下限<input required type="number" name="minimum" min="0" max="1000000000000" step="any" defaultValue="0"/></label></div>
+ <div className="class-row"><small>同名物资按单位分别盘点</small><div className="spacer"/><button className="new">记录盘点</button></div></form>
+ {data.supplies?.map((s,i)=><article key={i}><div className="life-count"><strong>{s.name}</strong><b>{s.amount} {s.unit}</b></div>
+ <small>{stamp(s.stamp)} · 下限 {s.minimum} {s.unit}</small>{s.amount<s.minimum&&<strong className="error">　低于下限</strong>}</article>)}
+ {data.supplies?.length===0&&<p>还没有盘点记录。</p>}
+ </>:<>
+ <div className="class-row"><input type="date" aria-label="清单日期" value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/>
+ <button onClick={()=>setDay(today())}>今天</button></div>
+ {data.tasks&&<strong>已完成 {data.tasks.filter(t=>t.done).length} / {data.tasks.length}</strong>}
+ {data.tasks?.map((task,index)=><label className="life-item" key={index}>
+ <input type="checkbox" checked={task.done} onChange={e=>void request({op:'mark',day,index,done:e.target.checked})}/>
+ <span>{task.title}<small>{task.detail}</small></span></label>)}
+ </>}
+ </fieldset></section>
+}
 function App(){
  const [dark,setDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
- const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|'classroom'|'memory'|''>('')
+ const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|'classroom'|'life'|'memory'|''>('')
  const [mode,setMode]=useState<Mode>('demo'),[model,setModel]=useState('local'),[port,setPort]=useState('8080')
  const [selected,setSelected]=useState<Role[]>(roleOrder),[source,setSource]=useState('demo'),[budget,setBudget]=useState(4)
  const [history,setHistory]=useState<History[]>(readSaved),[filter,setFilter]=useState(''),[turns,setTurns]=useState<Turn[]>([])
@@ -488,12 +572,13 @@ function App(){
  <Icon name={(['chat','book','chip','tune','team'] as SymbolName[])[i]}/>{modes[m]}{mode===m&&<i/>}</button>)}
  <button className={'nav '+(panel==='classroom'?'active':'')} onClick={()=>{setPanel('classroom');if(innerWidth<=820)setSide(false)}}><Icon name="school"/>互动课堂</button>
  <button className={'nav '+(panel==='memory'?'active':'')} onClick={()=>{setRefs([]);setPanel('memory');if(innerWidth<=820)setSide(false)}}><Icon name="graph"/>知识图谱</button>
+ <button className={'nav '+(panel==='life'?'active':'')} onClick={()=>{setPanel('life');if(innerWidth<=820)setSide(false)}}><Icon name="life"/>生活记录</button>
  <small>本页暂存的问题</small>
  <div className="history">{history.filter(h=>h.title.toLowerCase().includes(filter.toLowerCase())).map(h=><div className={active===h.id?'active':''} key={h.id}>
  <button onClick={()=>reset(h)}>{h.title}</button><button title="删除" onClick={()=>{if(confirm('从浏览器删除这组问题？')&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
  {!history.length&&<p>关闭标签页后清除</p>}</div>
  <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>模型设置</button>
- <div className="foot">CIVENTHRA <span>v1.9.0</span></div></aside></>}
+ <div className="foot">CIVENTHRA <span>v2.0.0-rc.1</span></div></aside></>}
  <main>
  <header>{!side&&<button title="打开侧栏" onClick={()=>setSide(true)}><Icon name="side"/></button>}
  <strong>{home?'新对话':turns[0].q}</strong><div className="spacer"/>
@@ -560,7 +645,7 @@ function App(){
  </div>
  <footer>{mode==='roles'?'本机模型 · 重试计入上限':mode==='tools'?'仅执行指定工具 · 联网默认关闭':mode==='local'?'仅连接本机服务 · 请核对生成内容':'本机检索 · 不调用模型'}　·　Shift + Enter 换行</footer>
  </main>
- {panel==='classroom'?<Classroom close={()=>setPanel('')}/>:panel==='memory'?<MemoryPanel source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
+ {panel==='life'?<LifePanel close={()=>setPanel('')}/>:panel==='classroom'?<Classroom close={()=>setPanel('')}/>:panel==='memory'?<MemoryPanel source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
  {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('memory')}}><Icon name="graph"/>记入图谱</button></article>):<fieldset disabled={busy}>
  <small>本机 · llama.cpp</small>
  <label>模型 ID<input value={model} maxLength={128} onChange={e=>{setModel(e.target.value);tail.current=[];setCarry(false)}}/></label>

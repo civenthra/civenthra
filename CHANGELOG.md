@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [2.0.0-rc.1] - 2026-12-14
+
+- Add private journals, inventory and dated checklists to the Chinese WebChat workspace.
+- Include life data only by explicit choice in backups and support migration from the desktop database.
+
 ## [1.9.0] - 2026-12-14
 
 - Verify removable media and install isolated WebChat versions side by side.

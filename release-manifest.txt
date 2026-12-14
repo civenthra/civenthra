@@ -137,11 +137,13 @@ xiaoya_tts.py
 civenthra/lesson.py
 civenthra/studio.py
 civenthra/drill.py
+civenthra/life.py
 civenthra/recovery.py
 civenthra/offline_kit.py
 tests/test_lesson.py
 tests/test_studio.py
 tests/test_drill.py
+tests/test_life.py
 tests/test_recovery.py
 tests/test_offline_kit.py
 civenthra/lesson_player.py

@@ -160,6 +160,7 @@ Desktop.ini
 !/tests/test_lesson.py
 !/tests/test_studio.py
 !/tests/test_drill.py
+!/tests/test_life.py
 !/tests/test_recovery.py
 !/tests/test_offline_kit.py
 !/tests/test_lesson_player.py

@@ -15,6 +15,48 @@
 
 **项目联系邮箱** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v2.0.0-rc.1 中文工作台候选版
+
+本版在一个网页里提供书库查证、协作研读、互动课堂、知识图谱和生活记录。**尚未通过整机物理断网 72 小时及真实用户验收**。请用独立工作区试用，保留旧程序和数据。日常清单仅用于记录，不承担医疗、救援或生命保障决策。
+
+### 安装与首次使用
+
+准备 Python 3.11–3.13、现代浏览器和可写的本地磁盘。基础演示无需模型、显卡或密钥。实际内存、磁盘与显存需求随书库、模型和媒体变化，尚无经过规模测试的硬件下限。使用可信的候选版源码，在根目录执行下列 PowerShell 命令。也可按下文离线介质流程使用候选版工具与 `civenthra_local-2.0.0rc1-py3-none-any.whl`。
+
+```powershell
+python -m civenthra.drill check
+python -m civenthra.webchat --workspace .\study-20
+```
+
+先在「互动课堂」打开示例。进入「生活记录」，用「日志」写观察，在「物资」按名称和单位盘点，在「每日清单」切换日期并勾选事项。低于自定下限仅作提醒。相同名称、不同单位分别统计。网页日志仅录入文字，已有视频仅指示是否有关联。
+
+### 隐私、迁移和回退
+
+生活数据以明文存放于 `<workspace>/.private/workspace.sqlite3`，不会自动交给模型、书库或知识图谱。同一工作区的使用者可以看到其中记录。请使用个人账户、受保护的非同步目录。备份可能含旧视频路径，不含视频原件。先退出相关程序，再在下列两种备份方式中选一种，输出目录必须尚不存在。
+
+```powershell
+# 方式 A：备份网页工作区，明确包括生活数据
+python -m civenthra.drill backup .\study-20 .\copy-20 --include-life
+# 方式 B：从旧桌面目录取生活数据，同时备份旧网页工作区的图谱和课堂
+python -m civenthra.drill backup .\study-190 .\copy-legacy --desktop-folder "$HOME\.civenthra\private"
+```
+
+以下以方式 A 为例。使用方式 B 时将 `copy-20` 换成 `copy-legacy`。旧网页目录已有生活数据时拒绝合并，请分别保留。
+
+```powershell
+python -m civenthra.drill verify .\copy-20
+python -m civenthra.drill restore .\copy-20 .\restored-20
+python -m civenthra.webchat --workspace .\restored-20
+```
+
+核对日志、物资单位与指定日期的勾选项。书库、模型、日志视频原件和课件另行保管。回退时关闭候选版，用 v1.9 程序打开原来的数据副本。含生活记录的新版快照需使用新版恢复工具。
+
+### 排错与卸载
+
+- 浏览器未弹出时加 `--no-browser`，打开终端打印的本机地址。启动后终端应保持运行。
+- 记录为空时检查工作区、清单日期与日志搜索词。备份失败时检查空间、写入权限、目录链接与目标是否已存在。摘要不符时停用该副本，改用已验证的备份。
+- 退出时按 Ctrl+C。卸载前在新目录试恢复，确认成功后仅移除专用程序目录和专用虚拟环境。若工作区位于程序目录内，先迁出并核验。不要连同原始书库、私有目录或独立备份一起删除。
+
 ## v1.9.0 断网演练工具预览
 
 在可信的 v1.9 源码根目录使用已安装的 Python 3.11–3.13。短测无需模型和网络。首次测试先运行 `python -m civenthra.drill check`。每次使用临时合成数据，验证进程内 DNS/TCP 拦截、示例检索、课堂答题、六段图文课、知识图谱和恢复摘要，不读取个人书库。
@@ -35,7 +77,7 @@ python -m civenthra.offline_kit run --target .\app-190 --sha256 $hash --workspac
 
 ### 备份、验证与恢复
 
-先停止写入，使用未占用的新目录。仅备份工作区中已有的知识图谱与课堂数据库，至少需要一个。备份为明文，校验摘要不证明来源可信。书库、模型、日志、视频、导出文件和凭证不在其中。恢复后要重新提供匹配的书库才能继续原章节。
+先停止写入，使用未占用的新目录。默认仅备份工作区中已有的知识图谱与课堂数据库，至少需要一个。备份为明文，校验摘要不证明来源可信。书库、模型、日志、视频、导出文件和凭证不在其中。恢复后要重新提供匹配的书库才能继续原章节。
 
 ```powershell
 python -m civenthra.drill backup .\study-190 .\snapshot-01
