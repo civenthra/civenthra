@@ -66,6 +66,10 @@ def _args(workspace, item, command):
 
 def plan(question: str, workspace: Path) -> dict | None:
     text = question.strip()
+    english = re.fullmatch(r"search library +(.{1,200})", text, re.IGNORECASE)
+    if english:
+        return dict(action="search", title="Search library", query=english[1], locale="en",
+                    summary=f"Find up to three local excerpts for “{english[1]}”. Read only, no cost.")
     search = re.fullmatch(r"(?:搜索|检索)(?:书库)?[\s：:]+(.{1,200})", text)
     if search:
         return dict(action="search", title="搜索书库", query=search[1],
@@ -106,7 +110,8 @@ def execute(plan: dict, workspace: Path) -> dict:
             rows = conversation.retrieve(workspace, plan["query"], 0)
             snippets = [f"{label}\n{quote}" for label, quote in rows
                         if safety.assess(label + "\n" + quote, [])["allowed"]]
-            return dict(summary="\n\n".join(snippets) or "没有匹配的可用原文。")
+            empty = "No matching passages." if plan.get("locale") == "en" else "没有匹配的可用原文。"
+            return dict(summary="\n\n".join(snippets) or empty)
         args = _args(workspace, plan["item"], plan["command"])
         lock_path = args.workspace / "writer.sqlite3"
         if lock_path.resolve() != lock_path:

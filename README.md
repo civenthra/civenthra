@@ -17,9 +17,15 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v2.0.0-rc.3 · English workspace preview
+
+Choose **English (preview)** to use Classroom, the media editor, Graph, Journal, Supplies, the daily checklist and Group reading. Review each local role call separately. Try `Search library Moon` in Tools. The sample lesson, some errors and other tool commands remain in Chinese.
+
+From the source checkout, run `python -m scripts.benchmark_sample "<folder>" --limit 100` on authorized UTF-8 TXT files. The script indexes distinct 32 KiB prefixes in memory and reports aggregates only. A short sample or a top-five miss returns exit code 1. In one local run, eight terms from the middle of each prefix retrieved 98 of 100 intended samples in the top five. Two ranked lower. Search p95 was 1.53 ms. This measures known-passage retrieval only.
+
 ## v2.0.0-rc.2 · English preview
 
-Start the web app and select **English (preview)** at the top right. Try **Explore social norms**, press Enter, then ask “Another example”. The selector remembers your choice in this browser. Chinese remains the default. Library excerpts keep their original language. Local model prompts require confirmation. Advanced panels still use Chinese.
+Start the web app and select **English (preview)** at the top right. Try **Explore social norms**, press Enter, then ask “Another example”. The selector remembers your choice in this browser. Chinese remains the default. Library excerpts keep their original language. Local model prompts require confirmation. RC3 extends this preview to advanced panels.
 
 Run these commands from the installed environment, closing the server before continuing.
 

@@ -67,7 +67,20 @@ const kinds=['人物','时间','事件','书籍','课程','物资','概念']
 const emptyLink={left:'',leftType:'概念',relation:'',right:'',rightType:'概念',label:'',quote:''}
 const channelName='civenthra.knowledge.changed'
 
-function MemoryPanel({source,close}:{source?:Source,close:()=>void}){
+function MemoryPanel({source,close,locale}:{locale:Locale,source?:Source,close:()=>void}){
+ const t=(zh:string,en:string)=>locale==='en'?en:zh
+ const types:Record<string,string>={人物:'Person',时间:'Time',事件:'Event',书籍:'Book',课程:'Course',物资:'Supply',概念:'Concept'}
+ const typeLabel=(kind:string)=>t(kind,types[kind]??kind)
+ const linkCount=(count:number)=>count+t(' 条关系',count===1?' link':' links')
+ const messages:Record<string,string>={
+  '已保存至本机':'Saved locally.',
+  '已删除关系':'Link deleted.',
+  '已从现有记录重建图谱':'Graph rebuilt from existing records.',
+  '请核对记忆字段和操作确认。':'Check the link fields and confirm your changes.',
+  '记忆已被修改或删除，请刷新后重试。':'This link changed or was deleted. Refresh and try again.',
+  '记忆库不可用，请检查本机目录、权限和数据完整性。':'Graph unavailable. Check the local folder, permissions and data integrity.',
+  '已达到 500 条关系上限，请先整理记忆。':'The graph has 500 links. Remove unused links before adding more.',
+ }
  const [graph,setGraph]=useState<Snapshot>({items:[],links:0,nodes:0})
  const [draft,edit]=useState<LinkItem|null>(source?{...emptyLink,label:source[0],quote:source[1]}:null)
  const [query,search]=useState(''),[node,focusNode]=useState<Source|null>(null)
@@ -124,50 +137,50 @@ function MemoryPanel({source,close}:{source?:Source,close:()=>void}){
  const needle=query.trim().toLowerCase()
  const visible=graph.items.filter(v=>node?
   v.leftType===node[0]&&v.left===node[1]||v.rightType===node[0]&&v.right===node[1]:
-  [v.left,v.right,v.leftType,v.rightType,v.relation,v.label,v.quote].some(s=>s.toLowerCase().includes(needle)))
+  [v.left,v.right,v.leftType,v.rightType,typeLabel(v.leftType),typeLabel(v.rightType),v.relation,v.label,v.quote].some(s=>s.toLowerCase().includes(needle)))
  function endpoint(type:string,name:string){
   return <button className="vertex" aria-pressed={node?.[0]===type&&node[1]===name}
    onClick={()=>{search('');focusNode([type,name]);panel.current?.scrollTo(0,0)}}>
-   <small>{type}</small>{name}</button>
+   <small>{typeLabel(type)}</small>{name}</button>
  }
  function fields(side:'left'|'right',title:string){
   if(!draft)return null
   const kind=side==='left'?'leftType':'rightType'
   return <label>{title}<span className="node-fields">
-   <select aria-label={title+'类型'} value={draft[kind]} onChange={e=>edit({...draft,[kind]:e.target.value})}>
-   {kinds.map(k=><option key={k}>{k}</option>)}</select>
-   <input required maxLength={160} aria-label={title+'名称'} placeholder={side==='left'?'例如，排队':'例如，社会规范'}
+   <select aria-label={title+t('类型',' type')} value={draft[kind]} onChange={e=>edit({...draft,[kind]:e.target.value})}>
+   {kinds.map(k=><option key={k} value={k}>{typeLabel(k)}</option>)}</select>
+   <input required maxLength={160} aria-label={title+t('名称',' name')} placeholder={side==='left'?t('例如，排队','e.g. Queuing'):t('例如，社会规范','e.g. Social norms')}
     value={draft[side]} onChange={e=>edit({...draft,[side]:e.target.value})}/></span></label>
  }
- return <section className="panel knowledge" ref={panel} aria-label="知识图谱">
- <header><Icon name="graph"/><strong>知识图谱</strong><div className="spacer"/>
- <span>{graph.nodes} 个节点 · {graph.links} 条关系</span>
- <button aria-label="关闭" onClick={close}><Icon name="close"/></button></header>
- {error&&<p className="error" role="alert">{error}</p>}
- {message&&<div role="status">{message}</div>}
+ return <section className="panel knowledge" ref={panel} aria-label={t('知识图谱','Knowledge graph')}>
+ <header><Icon name="graph"/><strong>{t('知识图谱','Knowledge graph')}</strong><div className="spacer"/>
+ <span>{graph.nodes}{t(' 个节点',graph.nodes===1?' node':' nodes')} · {linkCount(graph.links)}</span>
+ <button aria-label={t('关闭','Close')} onClick={close}><Icon name="close"/></button></header>
+ {error&&<p className="error" role="alert">{t(error,messages[error]||'Could not access the graph. Check your records and reopen it.')}</p>}
+ {message&&<div role="status">{t(message,messages[message]??message)}</div>}
  {draft?<form onSubmit={e=>{e.preventDefault();if(!busy)void request('save',draft)}}>
- <fieldset disabled={busy}><legend>{draft.id?'编辑关系':'新增关系'}</legend>
- {fields('left','起点')}
- <label>关系名称<input required maxLength={80} placeholder="例如，体现" value={draft.relation} onChange={e=>edit({...draft,relation:e.target.value})}/></label>
- {fields('right','终点')}
- <label>出处<input required maxLength={512} placeholder="书名、章节或记录日期" value={draft.label} onChange={e=>edit({...draft,label:e.target.value})}/></label>
- <label>依据原文<textarea required rows={4} maxLength={4096} placeholder="摘录能说明这条关系的文字" value={draft.quote} onChange={e=>edit({...draft,quote:e.target.value})}/></label>
- <p>请核对出处和引文。确认后以明文保存在本机，不会发送给模型。</p>
- <div className="graph-bar"><button type="button" onClick={()=>show(null)}>取消</button><button className="new" type="submit">确认保存</button></div>
+ <fieldset disabled={busy}><legend>{draft.id?t('编辑关系','Edit link'):t('新增关系','Add link')}</legend>
+ {fields('left',t('起点','Start'))}
+ <label>{t('关系名称','Relationship')}<input required maxLength={80} placeholder={t('例如，体现','e.g. illustrates')} value={draft.relation} onChange={e=>edit({...draft,relation:e.target.value})}/></label>
+ {fields('right',t('终点','End'))}
+ <label>{t('出处','Source')}<input required maxLength={512} placeholder={t('书名、章节或记录日期','Book title, section or date')} value={draft.label} onChange={e=>edit({...draft,label:e.target.value})}/></label>
+ <label>{t('依据原文','Source excerpt')}<textarea required rows={4} maxLength={4096} placeholder={t('摘录能说明这条关系的文字','Quote a passage that supports this link')} value={draft.quote} onChange={e=>edit({...draft,quote:e.target.value})}/></label>
+ <p>{t('请核对出处和引文。确认后以明文保存在本机，不会发送给模型。','Check the source and excerpt. They are saved locally in plain text and never sent to a model.')}</p>
+ <div className="graph-bar"><button type="button" onClick={()=>show(null)}>{t('取消','Cancel')}</button><button className="new" type="submit">{t('确认保存','Confirm save')}</button></div>
  </fieldset></form>:<>
  <div className="graph-bar">
- <button className="new" disabled={busy} onClick={()=>show(emptyLink)}><Icon name="plus"/>新增关系</button>
- <button disabled={busy} onClick={()=>void request('rebuild')}>重建图谱</button>
- <button disabled={busy||!graph.links} onClick={()=>{if(confirm('导出全部关系、出处和引文为明文 JSON？删除本机关系不会移除导出副本。'))void request('export')}}>导出 JSON</button>
+ <button className="new" disabled={busy} onClick={()=>show(emptyLink)}><Icon name="plus"/>{t('新增关系','Add link')}</button>
+ <button disabled={busy} onClick={()=>void request('rebuild')}>{t('重建图谱','Rebuild graph')}</button>
+ <button disabled={busy||!graph.links} onClick={()=>{if(confirm(t('导出全部关系、出处和引文为明文 JSON？删除本机关系不会移除导出副本。','Export all links, sources and excerpts as plain-text JSON? Deleting local links will not remove exported copies.')))void request('export')}}>{t('导出 JSON','Export JSON')}</button>
  </div>
- <label className="search"><Icon name="search"/><input aria-label="搜索图谱" type="search" placeholder="搜索节点、关系或依据" value={query} onChange={e=>{focusNode(null);search(e.target.value)}}/></label>
- {node&&<button className="cite" onClick={resetFilter}>{node.join(' · ')} · {visible.length} 条关系<Icon name="close"/></button>}
- {!visible.length&&!busy&&<p>{graph.links?'没有匹配的关系。':'从原文与出处中选择「记入图谱」，或手动添加第一条关系。'}</p>}
+ <label className="search"><Icon name="search"/><input aria-label={t('搜索图谱','Search graph')} type="search" placeholder={t('搜索节点、关系或依据','Search nodes, links or excerpts')} value={query} onChange={e=>{focusNode(null);search(e.target.value)}}/></label>
+ {node&&<button className="cite" onClick={resetFilter}>{[typeLabel(node[0]),node[1]].join(' · ')} · {linkCount(visible.length)}<Icon name="close"/></button>}
+ {!visible.length&&!busy&&<p>{graph.links?t('没有匹配的关系。','No matching links.'):t('从原文与出处中选择「记入图谱」，或手动添加第一条关系。','Choose Add to graph in Sources, or add your first link here.')}</p>}
  {visible.map(v=><article className="connection" key={v.id}>
  <div className="edge">{endpoint(v.leftType,v.left)}<span>{v.relation}<Icon name="arrow"/></span>{endpoint(v.rightType,v.right)}</div>
  <details><summary>{v.label}</summary><p>{v.quote}</p></details>
- <div className="actions"><button disabled={busy} onClick={()=>show(v)}><Icon name="pen"/>编辑</button>
- <button disabled={busy} onClick={()=>{if(confirm('删除这条关系和保存的依据？原书和已导出的副本会保留。'))void request('delete',v)}}><Icon name="trash"/>删除</button></div>
+ <div className="actions"><button disabled={busy} onClick={()=>show(v)}><Icon name="pen"/>{t('编辑','Edit')}</button>
+ <button disabled={busy} onClick={()=>{if(confirm(t('删除这条关系和保存的依据？原书和已导出的副本会保留。','Delete this link and its excerpt? The original book and exported copies will be kept.')))void request('delete',v)}}><Icon name="trash"/>{t('删除','Delete')}</button></div>
  </article>)}
  </>}
  </section>
@@ -183,8 +196,37 @@ type MediaPlan={title:string,segments:Segment[],mp4:boolean}
 const mediaLabels={h3:'本机 H3 场景',avatar:'预录数字人',narration:'预录旁白',mp4:'同时生成 MP4'}
 type MediaOptions=Record<keyof typeof mediaLabels,boolean>
 
-function MediaEditor({plan,back,top,save}:{plan:MediaPlan,back:()=>void,top:()=>void,
+const classroomErrors:Record<string,string>={
+ '请核对书号和章节。':'Check the book ID and chapter.',
+ '章节不可用，请检查书号、原文索引、入库许可和内容范围。':'Chapter unavailable. Check the book ID, index, permissions and scope.',
+ '缺少可核对的原文依据。':'No verifiable source passage found.',
+ '本节缺少可核对的练习片段，请换一个章节。':'No suitable exercises found. Try another chapter.',
+ '请输入 1 至 100 个字符的原文关键词。':'Enter 1–100 characters from the original.',
+ '章节已变化，请重新打开课程。':'The chapter changed. Reopen the lesson.',
+ '请更换检索词。':'Try another search term.',
+ '本节找不到该关键词，请换用原文中的词。':'No match. Try words from the original text.',
+ '课程已变化，请重新打开章节。':'The lesson changed. Reopen the chapter.',
+ '请先预览课件。':'Preview the lesson first.',
+ '请核对导出选项并确认。':'Review and confirm your export options.',
+ '请安装 FFmpeg 和 ffprobe，或取消 MP4 后导出图文课。':'Install FFmpeg and ffprobe or deselect MP4.',
+ '课件需要六段。':'The lesson needs six segments.',
+ '出处已变化，请重新预览。':'The source changed. Preview again.',
+ '请检查六段讲稿及场景的长度、换行和内容。':'Check length, line breaks and content in all six segments.',
+ '已有课件正在导出，请稍后再试。':'An export is running. Try again later.',
+ '请使用非链接的课件目录。':'Use a lesson folder without symlinks.',
+ '请检查本机预录素材及授权。':'Check your local media files and permissions.',
+ '未导出。请检查章节、素材授权、H3 与编码环境，或关闭可选媒体后重试。':'Export failed. Check the chapter, permissions, H3 and encoder, or disable optional media and retry.',
+ '章节或进度已变化，请重新打开课程。':'The chapter or progress changed. Reopen the lesson.',
+ '请核对课堂请求与保存确认。':'Review the request and confirm saving.',
+ '请更换学习材料或输入内容。':'Try different material or input.',
+ '进度记录无效，请检查课堂数据库。':'Invalid progress record. Check the classroom database.',
+ '工具执行失败，请检查工作区和服务状态，重新预览后再试':'Check the workspace and service, then preview again.',
+}
+
+function MediaEditor({locale,plan,back,top,save}:{locale:Locale,plan:MediaPlan,back:()=>void,top:()=>void,
  save:(segments:Segment[],options:MediaOptions)=>void}){
+ const en=locale==='en'
+ const labels=en?{h3:'Local H3 scenes',avatar:'Recorded avatar',narration:'Recorded voice-over',mp4:'Include MP4'}:mediaLabels
  const [segments,setSegments]=useState(plan.segments),[selected,select]=useState(0)
  const [options,setOptions]=useState<MediaOptions>({h3:false,avatar:false,narration:false,mp4:false})
  const [review,setReview]=useState(false)
@@ -196,36 +238,38 @@ function MediaEditor({plan,back,top,save}:{plan:MediaPlan,back:()=>void,top:()=>
  }
  function time(i:number){return i===6?'01:00':'00:'+i+'0'}
  return <div className="media-editor">
- <div className="graph-bar"><button onClick={back}>返回课堂</button><div className="spacer"/><small>6 段 · 60 秒</small></div>
+ <div className="graph-bar"><button onClick={back}>{en?'Back to class':'返回课堂'}</button><div className="spacer"/><small>{en?'6 segments · 60 s':'6 段 · 60 秒'}</small></div>
  <h2>{plan.title}</h2>
- {review?<><h3>核对导出内容</h3>
+ {review?<><h3>{en?'Review export':'核对导出内容'}</h3>
  {segments.map((s,i)=><div className="media-cut" key={i}>
- <strong>{time(i)}</strong><div>{s.zh}<p>{s.scene}</p><details><summary>原文依据</summary>{s.quote}</details></div>
+ <strong>{time(i)}</strong><div>{s.zh}<p>{s.scene}</p><details><summary>{en?'Source':'原文依据'}</summary>{s.quote}</details></div>
  </div>)}
- <h3>本机导出</h3>
- <div>{['图文课件','字幕',...keys.filter(k=>options[k]).map(k=>mediaLabels[k])].join(' · ')}</div>
- <p>保存到工作区 lessons/ 下的新文件夹，打开 index.html 播放。{options.mp4&&!options.narration&&'未选旁白，MP4 将为静音。'}请确认已复核六段内容并获授权。仅限本机教学，禁止再分发。已导出的副本无法自动撤回。关闭页面不会中止已确认的导出。</p>
- <div className="graph-bar"><button onClick={()=>{setReview(false);top()}}>返回修改</button><div className="spacer"/>
- <button className="new" onClick={()=>save(segments,options)}>确认导出</button></div></>:
- <><div className="media-track" role="group" aria-label="选择课件段落">
- {segments.map((_,i)=><button key={i} aria-label={'第 '+(i+1)+' 段'} aria-pressed={selected===i} className={selected===i?'active':''} onClick={()=>select(i)}>{i+1}</button>)}</div>
- <div className="media-preview"><small>{time(selected)} – {time(selected+1)} · 字幕预览</small>
- <div>{current.zh||'请输入讲稿'}</div></div>
- <label>中文讲稿 <small>{current.zh.length} / 42</small>
- <textarea aria-label="中文讲稿" rows={2} maxLength={42} value={current.zh} onChange={e=>update('zh',e.target.value)}/></label>
- <label>场景描述<textarea aria-label="场景描述" rows={2} maxLength={300} value={current.scene} onChange={e=>update('scene',e.target.value)}/></label>
- <blockquote>{current.quote}<cite>第 {selected+1} 段 · 原文依据</cite></blockquote>
- <h3>可选素材与格式</h3>
- <div className="media-options">{keys.map(k=><label key={k}><input type="checkbox" checked={options[k]} onChange={e=>setOptions({...options,[k]:e.target.checked})}/>{mediaLabels[k]}</label>)}</div>
- <p>默认导出图文课件和字幕。修改只用于本次导出。{!plan.mp4&&'当前环境无法生成 MP4。'}</p>
- {options.h3&&<p>将六段场景描述交给本机 H3 生成画面，可能耗时较长。</p>}
- {(options.avatar||options.narration)&&<p>仅使用工作区 .private/ 下已授权的 {[options.avatar&&'avatar.mp4',options.narration&&'narration.wav'].filter(Boolean).join(' 和 ')}，请先核对内容与时长。</p>}
- {invalid>=0&&<p className="error" role="alert">请检查第 {invalid+1} 段，讲稿和场景均需填写单行文字。</p>}
- <button className="new" disabled={invalid>=0} onClick={()=>{setReview(true);top()}}>核对导出<Icon name="arrow"/></button></>}
+ <h3>{en?'Local export':'本机导出'}</h3>
+ <div>{[en?'Slides':'图文课件',en?'Captions':'字幕',...keys.filter(k=>options[k]).map(k=>labels[k])].join(' · ')}</div>
+ <p>{en?'Open index.html in the new folder under lessons/ to play the lesson. ':'保存到工作区 lessons/ 下的新文件夹，打开 index.html 播放。'}{options.mp4&&!options.narration&&(en?'MP4 will be silent without a voice-over. ':'未选旁白，MP4 将为静音。')}{en?'Confirm that you reviewed all six segments and have permission to use them. Local teaching only. Do not redistribute. Exported copies cannot be recalled automatically. Closing this page will not stop a confirmed export.':'请确认已复核六段内容并获授权。仅限本机教学，禁止再分发。已导出的副本无法自动撤回。关闭页面不会中止已确认的导出。'}</p>
+ <div className="graph-bar"><button onClick={()=>{setReview(false);top()}}>{en?'Back to editing':'返回修改'}</button><div className="spacer"/>
+ <button className="new" onClick={()=>save(segments,options)}>{en?'Confirm export':'确认导出'}</button></div></>:
+ <><div className="media-track" role="group" aria-label={en?'Select segment':'选择课件段落'}>
+ {segments.map((_,i)=><button key={i} aria-label={en?'Segment '+(i+1):'第 '+(i+1)+' 段'} aria-pressed={selected===i} className={selected===i?'active':''} onClick={()=>select(i)}>{i+1}</button>)}</div>
+ <div className="media-preview"><small>{time(selected)} – {time(selected+1)}{en?' · Caption preview':' · 字幕预览'}</small>
+ <div>{current.zh||(en?'Enter script':'请输入讲稿')}</div></div>
+ <label>{en?'Chinese script ':'中文讲稿 '}<small>{current.zh.length} / 42</small>
+ <textarea aria-label={en?'Chinese script':'中文讲稿'} rows={2} maxLength={42} value={current.zh} onChange={e=>update('zh',e.target.value)}/></label>
+ <label>{en?'Scene description':'场景描述'}<textarea aria-label={en?'Scene description':'场景描述'} rows={2} maxLength={300} value={current.scene} onChange={e=>update('scene',e.target.value)}/></label>
+ <blockquote>{current.quote}<cite>{en?'Segment '+(selected+1)+' · Source':'第 '+(selected+1)+' 段 · 原文依据'}</cite></blockquote>
+ <h3>{en?'Optional media and formats':'可选素材与格式'}</h3>
+ <div className="media-options">{keys.map(k=><label key={k}><input type="checkbox" checked={options[k]} onChange={e=>setOptions({...options,[k]:e.target.checked})}/>{labels[k]}</label>)}</div>
+ <p>{en?'Slides and captions are included. Edits apply to this export only. ':'默认导出图文课件和字幕。修改只用于本次导出。'}{!plan.mp4&&(en?'MP4 export is unavailable.':'当前环境无法生成 MP4。')}</p>
+ {options.h3&&<p>{en?'Local H3 will generate images for all six scenes. This may take a while.':'将六段场景描述交给本机 H3 生成画面，可能耗时较长。'}</p>}
+ {(options.avatar||options.narration)&&<p>{en?'Only authorized files in the workspace .private/ folder will be used — ':'仅使用工作区 .private/ 下已授权的 '}{[options.avatar&&'avatar.mp4',options.narration&&'narration.wav'].filter(Boolean).join(en?' and ':' 和 ')}{en?'. Check the content and duration first.':'，请先核对内容与时长。'}</p>}
+ {invalid>=0&&<p className="error" role="alert">{en?'Check segment '+(invalid+1)+'. Enter one line each for the script and scene.':'请检查第 '+(invalid+1)+' 段，讲稿和场景均需填写单行文字。'}</p>}
+ <button className="new" disabled={invalid>=0} onClick={()=>{setReview(true);top()}}>{en?'Review export':'核对导出'}<Icon name="arrow"/></button></>}
  </div>
 }
 
-function Classroom({close}:{close:()=>void}){
+function Classroom({close,locale}:{locale:Locale,close:()=>void}){
+ const en=locale==='en'
+ const fields=en?{goal:'Learning goal',explanation:'Lesson',question:'Reflection',review:'Review plan'}:lessonFields
  const [course,setCourse]=useState<Course|null>(null),[draft,edit]=useState<Revision|null>(null)
  const [book,setBook]=useState(''),[chapter,setChapter]=useState('1')
  const [plan,setPlan]=useState<MediaPlan|null>(null)
@@ -237,7 +281,7 @@ function Classroom({close}:{close:()=>void}){
  function top(){panel.current?.scrollTo(0,0);fail('');notify('')}
  function choose(i:number){select(i);fill('');mark(null);fail('');notify('')}
  function evidence(e:Evidence){
-  return <blockquote>{e.quote}<cite>{course?.label} · 第 {e.offset+1} 字起</cite></blockquote>
+  return <blockquote>{e.quote}<cite>{course?.label} · {en?'Character '+(e.offset+1):'第 '+(e.offset+1)+' 字起'}</cite></blockquote>
  }
  async function request(op:'open'|'ask'|'edit'|'answer'|'reset'|'preview'|'export',origin=source,media?:MediaOptions&{segments:Segment[]}){
   if(busy)return
@@ -250,80 +294,80 @@ function Classroom({close}:{close:()=>void}){
    const res=await fetch(op==='preview'||op==='export'?'/api/media':'/api/classroom',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',
     'X-Civenthra-Token':document.querySelector<HTMLMetaElement>('meta[name="token"]')!.content},body:JSON.stringify(body)})
    const data=await res.json()
-   if(!res.ok)throw Error(data.error||'请重新打开章节核对进度。')
+   if(!res.ok)throw Error((en?classroomErrors[data.error]:null)||data.error||(en?'Reopen the chapter to check progress.':'请重新打开章节核对进度。'))
    if(op==='preview'){top();setPlan(data);return}
-   if(op==='export'){top();setPlan(null);notify(data.summary);return}
+   if(op==='export'){top();setPlan(null);notify(en?data.summary.replace('已导出到工作区 ','Exported to ').replace('，打开 index.html 查看。含 ','. Open index.html to view. Includes ').replaceAll('、',', ').replace('。','.'):data.summary);return}
    if(op==='ask'){found(data);return}
    setCourse(data)
    if(op==='answer'){mark(data.correct);return}
    top();edit(null)
-   if(op==='edit'){notify('已保存课程修订');return}
+   if(op==='edit'){notify((en?'Lesson edits saved.':'已保存课程修订'));return}
    setSource(origin);ask('');found(null)
    const next=data.exercises.findIndex((_:unknown,i:number)=>!data.completed.includes(i))
    choose(Math.max(0,next))
-   if(op==='reset')notify('已清除进度与修订')
+   if(op==='reset')notify((en?'Progress and edits cleared.':'已清除进度与修订'))
   }catch(err){
-   fail(err instanceof Error?err.message:'无法连接本机课堂，请重新打开章节。')
+   fail(err instanceof Error?err.message:(en?'Cannot reach the local classroom. Reopen the chapter.':'无法连接本机课堂，请重新打开章节。'))
    panel.current?.scrollTo(0,0)
   }finally{setBusy(false)}
  }
  const exercise=course?.exercises[index]
- return <section className="panel knowledge classroom" ref={panel} aria-label="互动课堂">
- <header><Icon name="school"/><strong>互动课堂</strong><div className="spacer"/>
- <span>{plan?'一分钟课件':course?'已完成 '+course.completed.length+' / '+course.exercises.length:'本机离线'}</span>
- <button aria-label="关闭" onClick={close}><Icon name="close"/></button></header>
+ return <section className="panel knowledge classroom" ref={panel} aria-label={en?'Classroom':'互动课堂'}>
+ <header><Icon name="school"/><strong>{en?'Classroom':'互动课堂'}</strong><div className="spacer"/>
+ <span>{plan?(en?'1-minute lesson':'一分钟课件'):course?(en?'Done ':'已完成 ')+course.completed.length+' / '+course.exercises.length:(en?'Offline':'本机离线')}</span>
+ <button aria-label={en?'Close':'关闭'} onClick={close}><Icon name="close"/></button></header>
  {error&&<p className="error" role="alert">{error}</p>}
  {message&&<div role="status">{message}</div>}
- {busy&&plan&&<div role="status">正在导出课件，请稍候…</div>}
+ {busy&&plan&&<div role="status">{en?'Exporting lesson…':'正在导出课件，请稍候…'}</div>}
  <fieldset disabled={busy}>
  {!course?<><div className="class-start">
- <Icon name="school"/><h2>为什么我们会排队？</h2>
- <p>从日常观察读懂社会规范，再用原文填空检验理解。</p>
- <button className="new" onClick={()=>void request('open',{item:0,section:1})}>开始示例课<Icon name="arrow"/></button>
+ <Icon name="school"/><h2>{en?'Why do we queue?':'为什么我们会排队？'}</h2>
+ <p>{en?'Explore social norms with a Chinese sample, then fill in gaps using the original text.':'从日常观察读懂社会规范，再用原文填空检验理解。'}</p>
+ <button className="new" onClick={()=>void request('open',{item:0,section:1})}>{en?'Start sample lesson':'开始示例课'}<Icon name="arrow"/></button>
  </div>
  <form onSubmit={e=>{e.preventDefault();void request('open',{item:Number(book),section:Number(chapter)})}}>
- <h3>从我的书库学习</h3>
- <p>填写已入库并建立索引的书号和章节号。再次打开同一章即可续学。</p>
- <div className="class-row"><label>书号<input type="number" min="1" required placeholder="例如 12" value={book} onChange={e=>setBook(e.target.value)}/></label>
- <label>章节号<input type="number" min="1" required value={chapter} onChange={e=>setChapter(e.target.value)}/></label></div>
- <button className="new" type="submit">打开章节</button></form></>:plan?
- <MediaEditor plan={plan} back={()=>{setPlan(null);top()}} top={top}
+ <h3>{en?'Study from my library':'从我的书库学习'}</h3>
+ <p>{en?'Enter a book ID and chapter number from your indexed library. Reopen the same chapter to resume.':'填写已入库并建立索引的书号和章节号。再次打开同一章即可续学。'}</p>
+ <div className="class-row"><label>{en?'Book ID':'书号'}<input type="number" min="1" required placeholder={en?'e.g. 12':'例如 12'} value={book} onChange={e=>setBook(e.target.value)}/></label>
+ <label>{en?'Chapter':'章节号'}<input type="number" min="1" required value={chapter} onChange={e=>setChapter(e.target.value)}/></label></div>
+ <button className="new" type="submit">{en?'Open chapter':'打开章节'}</button></form></>:plan?
+ <MediaEditor locale={locale} plan={plan} back={()=>{setPlan(null);top()}} top={top}
  save={(segments,options)=>{top();void request('export',source,{segments,...options})}}/>:draft?
  <form onSubmit={e=>{e.preventDefault();void request('edit')}}>
- <h2>编辑课程</h2>
- {(Object.keys(lessonFields) as (keyof Revision)[]).map(k=><label key={k}>{lessonFields[k]}
- <textarea aria-label={lessonFields[k]} required rows={k==='explanation'?6:2} value={draft[k]} maxLength={k==='explanation'?4000:500}
+ <h2>{en?'Edit lesson':'编辑课程'}</h2>
+ {(Object.keys(lessonFields) as (keyof Revision)[]).map(k=><label key={k}>{fields[k]}
+ <textarea aria-label={fields[k]} required rows={k==='explanation'?6:2} value={draft[k]} maxLength={k==='explanation'?4000:500}
  onChange={e=>edit({...draft,[k]:e.target.value})}/></label>)}
- <p>确认后修订以明文保存在本机。原文、练习及依据保持不变。</p>
- <div className="graph-bar"><button type="button" onClick={()=>{edit(null);top()}}>取消</button>
- <button type="submit" className="new">确认保存</button></div></form>:
- <><div className="graph-bar"><button onClick={()=>{setCourse(null);top()}}>切换章节</button><div className="spacer"/>
- <button onClick={()=>{const {goal,question,explanation,review}=course;edit({goal,question,explanation,review});top()}}><Icon name="pen"/>编辑课程</button>
- <button className="active" onClick={()=>void request('preview')}>一分钟课件</button></div>
+ <p>{en?'Confirmed edits are stored locally in plain text. The original, exercises and sources stay unchanged.':'确认后修订以明文保存在本机。原文、练习及依据保持不变。'}</p>
+ <div className="graph-bar"><button type="button" onClick={()=>{edit(null);top()}}>{en?'Cancel':'取消'}</button>
+ <button type="submit" className="new">{en?'Confirm save':'确认保存'}</button></div></form>:
+ <><div className="graph-bar"><button onClick={()=>{setCourse(null);top()}}>{en?'Change chapter':'切换章节'}</button><div className="spacer"/>
+ <button onClick={()=>{const {goal,question,explanation,review}=course;edit({goal,question,explanation,review});top()}}><Icon name="pen"/>{en?'Edit lesson':'编辑课程'}</button>
+ <button className="active" onClick={()=>void request('preview')}>{en?'1-minute lesson':'一分钟课件'}</button></div>
  <h2>{course.title}</h2><p>{course.label}</p>
- <h3>学习目标</h3><div>{course.goal}</div>
- <details><summary>课程大纲</summary><ol>{course.outline.map((s,i)=><li key={i}>{s}</li>)}</ol></details>
- <h3>课程讲解</h3><div>{course.explanation}</div>
- <h3>思考问题</h3><div>{course.question}</div>
+ <h3>{fields.goal}</h3><div>{course.goal}</div>
+ <details><summary>{en?'Outline':'课程大纲'}</summary><ol>{course.outline.map((s,i)=><li key={i}>{s}</li>)}</ol></details>
+ <h3>{fields.explanation}</h3><div>{course.explanation}</div>
+ <h3>{fields.question}</h3><div>{course.question}</div>
  <form className="class-row" onSubmit={e=>{e.preventDefault();void request('ask')}}>
- <input aria-label="追问关键词" required maxLength={80} placeholder="在本章追问关键词" value={query} onChange={e=>{ask(e.target.value);found(null)}}/>
- <button className="new" type="submit" disabled={!query.trim()}>查原文</button></form>
+ <input aria-label={en?'Search term':'追问关键词'} required maxLength={80} placeholder={en?'Search this chapter':'在本章追问关键词'} value={query} onChange={e=>{ask(e.target.value);found(null)}}/>
+ <button className="new" type="submit" disabled={!query.trim()}>{en?'Find text':'查原文'}</button></form>
  {match&&evidence(match)}
  {exercise&&<div className="class-quiz">
- <div className="graph-bar"><strong>原文填空</strong><div className="spacer"/>{course.exercises.map((_,i)=>
- <button key={i} aria-pressed={i===index} className={i===index?'active':''} aria-label={'第 '+(i+1)+' 题'}
+ <div className="graph-bar"><strong>{en?'Fill in the blank':'原文填空'}</strong><div className="spacer"/>{course.exercises.map((_,i)=>
+ <button key={i} aria-pressed={i===index} className={i===index?'active':''} aria-label={en?'Question '+(i+1):'第 '+(i+1)+' 题'}
  onClick={()=>choose(i)}>{course.completed.includes(i)?'✓ ':''}{i+1}</button>)}</div>
  <div>{exercise.prompt}</div>
  <form className="class-row" onSubmit={e=>{e.preventDefault();void request('answer')}}>
- <input required aria-label="填空答案" maxLength={500} placeholder="填写原文中的词句" value={answer} onChange={e=>{fill(e.target.value);mark(null)}}/>
- <button className="new" type="submit" disabled={!answer.trim()}>提交答案</button></form>
- <p>提交后仅在本机以明文记录答对的题号。</p>
- {correct!==null&&<div role="status">{correct?'回答正确':'请对照原文再试一次'}{evidence(exercise)}</div>}
- {index+1<course.exercises.length&&<button onClick={()=>choose(index+1)}>下一题<Icon name="arrow"/></button>}
+ <input required aria-label={en?'Answer':'填空答案'} maxLength={500} placeholder={en?'Enter the exact phrase':'填写原文中的词句'} value={answer} onChange={e=>{fill(e.target.value);mark(null)}}/>
+ <button className="new" type="submit" disabled={!answer.trim()}>{en?'Check answer':'提交答案'}</button></form>
+ <p>{en?'Only IDs of correctly answered questions are saved locally in plain text.':'提交后仅在本机以明文记录答对的题号。'}</p>
+ {correct!==null&&<div role="status">{correct?(en?'Correct':'回答正确'):(en?'Check the original text and try again.':'请对照原文再试一次')}{evidence(exercise)}</div>}
+ {index+1<course.exercises.length&&<button onClick={()=>choose(index+1)}>{en?'Next':'下一题'}<Icon name="arrow"/></button>}
  </div>}
- <h3>复习计划</h3><div>{course.review}</div>
- {course.version>0&&<button className="class-reset" onClick={()=>{if(confirm('清除本章的答题进度与课程修订？此操作无法撤销。'))void request('reset')}}>
- <Icon name="trash"/>清除进度与修订</button>}</>}
+ <h3>{fields.review}</h3><div>{course.review}</div>
+ {course.version>0&&<button className="class-reset" onClick={()=>{if(confirm((en?'Clear progress and edits for this chapter? This cannot be undone.':'清除本章的答题进度与课程修订？此操作无法撤销。')))void request('reset')}}>
+ <Icon name="trash"/>{en?'Clear progress and edits':'清除进度与修订'}</button>}</>}
  </fieldset>
  </section>
 }
@@ -338,7 +382,15 @@ function today(){
  const d=new Date()
  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
 }
-function LifePanel({close}:{close:()=>void}){
+function LifePanel({close,locale}:{locale:Locale,close:()=>void}){
+ const t=(zh:string,en:string)=>locale==='en'?en:zh
+ const tabs=locale==='en'?{journal:'Journal',stock:'Supplies',tasks:'Daily checklist'}:lifeTabs
+ const tasks:Record<string,Source>={
+  '盘点常用物品，记录数量与单位':['Count supplies and record units','Update quantities in Supplies and check items below your minimum.'],
+  '复习一段原著':['Review a passage','Search My library and verify the book title and section for each answer.'],
+  '记录今天的变化':['Record what changed','Write observations, questions and plans for tomorrow in Journal.'],
+  '核对离线备份':['Check offline backups','Close the app before copying the private folder and original videos. Test your backups.'],
+ }
  const [tab,switchTab]=useState<LifeTab>('journal'),[day,setDay]=useState(today)
  const [data,show]=useState<LifeData>({}),[busy,setBusy]=useState(false),[error,fail]=useState('')
  const [term,search]=useState(''),[filter,setFilter]=useState(''),[note,write]=useState('')
@@ -371,48 +423,50 @@ function LifePanel({close}:{close:()=>void}){
   return ()=>{serial.current++;updates?.close()}
  },[tab,day,filter])
  const stamp=(value:string)=>value.slice(0,16).replace('T',' ')
- return <section className="panel knowledge life" aria-label="生活记录">
- <header><Icon name="life"/><strong>生活记录</strong><div className="spacer"/>
- <button aria-label="关闭" onClick={close}><Icon name="close"/></button></header>
+ return <section className="panel knowledge life" aria-label={t('生活记录','Journal')}>
+ <header><Icon name="life"/><strong>{t('生活记录','Journal')}</strong><div className="spacer"/>
+ <button aria-label={t('关闭','Close')} onClick={close}><Icon name="close"/></button></header>
  <div className="life-tabs">{(Object.keys(lifeTabs) as LifeTab[]).map(k=>
- <button key={k} aria-pressed={tab===k} onClick={()=>switchTab(k)}>{lifeTabs[k]}</button>)}</div>
- <p>本机明文保存 · 不发送给模型</p>
- {error&&<div role="alert" className="error">{error}</div>}
+ <button key={k} aria-pressed={tab===k} onClick={()=>switchTab(k)}>{tabs[k]}</button>)}</div>
+ <p>{t('本机明文保存 · 不发送给模型','Saved locally in plain text · Never sent to a model')}</p>
+ {error&&<div role="alert" className="error">{t(error,error==='请核对记录内容、日期和保存确认。'?'Check your entry, date and save confirmation.':'Records unavailable. Check the local workspace, permissions and data integrity.')}</div>}
  <fieldset disabled={busy}>
  {tab==='journal'?<>
  <form onSubmit={e=>{e.preventDefault();void request({op:'log',note:note.trim()})}}>
- <textarea aria-label="日志内容" required maxLength={4000} rows={4} placeholder="记录今天的变化、疑问和明天的计划…" value={note} onChange={e=>write(e.target.value)}/>
- <div className="class-row"><small>{note.length} / 4000</small><div className="spacer"/><button className="new" disabled={!note.trim()}>保存日志</button></div></form>
+ <textarea aria-label={t('日志内容','Journal entry')} required maxLength={4000} rows={4} placeholder={t('记录今天的变化、疑问和明天的计划…','What changed today? What questions and plans do you have for tomorrow?')} value={note} onChange={e=>write(e.target.value)}/>
+ <div className="class-row"><small>{note.length} / 4000</small><div className="spacer"/><button className="new" disabled={!note.trim()}>{t('保存日志','Save entry')}</button></div></form>
  <form className="class-row" onSubmit={e=>{e.preventDefault();if(term.trim()===filter)void request();else setFilter(term.trim())}}>
- <input aria-label="搜索日志" maxLength={100} placeholder="按关键词查找日志" value={term} onChange={e=>search(e.target.value)}/>
- <button><Icon name="search"/>搜索</button></form>
- {data.notes?.map((n,i)=><article key={i}><small>{stamp(n.stamp)}{n.hasVideo&&' · 已关联本机视频'}</small>
+ <input aria-label={t('搜索日志','Search journal')} maxLength={100} placeholder={t('按关键词查找日志','Find entries by keyword')} value={term} onChange={e=>search(e.target.value)}/>
+ <button><Icon name="search"/>{t('搜索','Search')}</button></form>
+ {data.notes?.map((n,i)=><article key={i}><small>{stamp(n.stamp)}{n.hasVideo&&t(' · 已关联本机视频',' · Local video linked')}</small>
  <div className="life-note">{n.note}</div></article>)}
- {data.notes?.length===0&&<p>{filter?'没有匹配的日志。':'还没有日志。'}</p>}
+ {data.notes?.length===0&&<p>{filter?t('没有匹配的日志。','No matching entries.'):t('还没有日志。','No entries yet.')}</p>}
  </>:tab==='stock'?<>
  <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget)
  void request({op:'count',name:f.get('name'),unit:f.get('unit'),amount:Number(f.get('amount')),minimum:Number(f.get('minimum'))})}}>
- <div className="class-row"><label>物资名称<input required name="name" maxLength={100} placeholder="如 饮用水"/></label>
- <label>单位<input required name="unit" maxLength={30} placeholder="如 瓶"/></label></div>
- <div className="class-row"><label>当前数量<input required type="number" name="amount" min="0" max="1000000000000" step="any"/></label>
- <label>提醒下限<input required type="number" name="minimum" min="0" max="1000000000000" step="any" defaultValue="0"/></label></div>
- <div className="class-row"><small>同名物资按单位分别盘点</small><div className="spacer"/><button className="new">记录盘点</button></div></form>
+ <div className="class-row"><label>{t('物资名称','Item')}<input required name="name" maxLength={100} placeholder={t('如 饮用水','e.g. Drinking water')}/></label>
+ <label>{t('单位','Unit')}<input required name="unit" maxLength={30} placeholder={t('如 瓶','e.g. Bottles')}/></label></div>
+ <div className="class-row"><label>{t('当前数量','Quantity')}<input required type="number" name="amount" min="0" max="1000000000000" step="any"/></label>
+ <label>{t('提醒下限','Minimum')}<input required type="number" name="minimum" min="0" max="1000000000000" step="any" defaultValue="0"/></label></div>
+ <div className="class-row"><small>{t('同名物资按单位分别盘点','Each unit is tracked separately.')}</small><div className="spacer"/><button className="new">{t('记录盘点','Save count')}</button></div></form>
  {data.supplies?.map((s,i)=><article key={i}><div className="life-count"><strong>{s.name}</strong><b>{s.amount} {s.unit}</b></div>
- <small>{stamp(s.stamp)} · 下限 {s.minimum} {s.unit}</small>{s.amount<s.minimum&&<strong className="error">　低于下限</strong>}</article>)}
- {data.supplies?.length===0&&<p>还没有盘点记录。</p>}
+ <small>{stamp(s.stamp)} · {t('下限','Minimum')} {s.minimum} {s.unit}</small>{s.amount<s.minimum&&<strong className="error">{t('　低于下限',' · Below minimum')}</strong>}</article>)}
+ {data.supplies?.length===0&&<p>{t('还没有盘点记录。','No counts yet.')}</p>}
  </>:<>
- <div className="class-row"><input type="date" aria-label="清单日期" value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/>
- <button onClick={()=>setDay(today())}>今天</button></div>
- {data.tasks&&<strong>已完成 {data.tasks.filter(t=>t.done).length} / {data.tasks.length}</strong>}
+ <div className="class-row"><input type="date" aria-label={t('清单日期','Checklist date')} value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/>
+ <button onClick={()=>setDay(today())}>{t('今天','Today')}</button></div>
+ {data.tasks&&<strong>{t('已完成','Completed')} {data.tasks.filter(t=>t.done).length} / {data.tasks.length}</strong>}
  {data.tasks?.map((task,index)=><label className="life-item" key={index}>
  <input type="checkbox" checked={task.done} onChange={e=>void request({op:'mark',day,index,done:e.target.checked})}/>
- <span>{task.title}<small>{task.detail}</small></span></label>)}
+ <span>{t(task.title,tasks[task.title]?.[0]??task.title)}<small>{t(task.detail,tasks[task.title]?.[1]??task.detail)}</small></span></label>)}
  </>}
  </fieldset></section>
 }
 function App(){
  const [locale,setLocale]=useState<Locale>(readLocale)
  const ui=translations[locale]
+ const en=locale==='en'
+ const names=en?{research:'Researcher',translate:'Translator',check:'Reviewer',teach:'Teacher'}:roleNames
  const modes={demo:ui.demo,library:ui.library,local:ui.local,tools:ui.tools,roles:ui.roles}
  const [dark,setDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
  const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|'classroom'|'life'|'memory'|''>('')
@@ -486,7 +540,7 @@ function App(){
   const old=ticket?turns.slice(0,-1):turns
   const previous=ticket?turns[turns.length-1]:undefined
   const t:Turn={q:question,a:confirmed?ui.running:'',refs:previous?.refs||[],reading:previous?.reading,mode}
-  const body=ticket?{ticket,confirmed}:reading?{question,source,roles:selected,budget,model:model.trim(),port:Number(port)}:{question}
+  const body=ticket?{ticket,confirmed}:reading?{locale,question,source,roles:selected,budget,model:model.trim(),port:Number(port)}:{question}
   setTurns([...old,t])
   try{
    const r=await fetch(reading?'/api/roles':'/api/tools',{method:'POST',headers:{'Content-Type':'application/json',
@@ -587,7 +641,7 @@ function App(){
  <button onClick={()=>reset(h)}>{h.title}</button><button title={ui.delete} onClick={()=>{if(confirm(ui.deletePrompt)&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
  {!history.length&&<p>{ui.cleared}</p>}</div>
  <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>{ui.settings}</button>
- <div className="foot">CIVENTHRA <span>v2.0.0-rc.2</span></div></aside></>}
+ <div className="foot">CIVENTHRA <span>v2.0.0-rc.3</span></div></aside></>}
  <main>
  <header>{!side&&<button title={ui.openSidebar} onClick={()=>setSide(true)}><Icon name="side"/></button>}
  <strong>{home?ui.newTitle:turns[0].q}</strong><div className="spacer"/>
@@ -609,38 +663,38 @@ function App(){
  <button onClick={()=>void task(t.q,t.ticket,false)}>{ui.cancel}</button>
  <button className="new" onClick={()=>void task(t.q,t.ticket,true)}>{ui.execute}</button></div>}
  {t.refs.map(([label,text],j)=><div key={j}><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('sources')}}><Icon name="book"/>{label}<Icon name="arrow"/></button></div>)}
- {t.reading?.results.map(r=><div className="role-output" key={r.role}><strong>{roleNames[r.role]}</strong><p>{r.text}</p></div>)}
+ {t.reading?.results.map(r=><div className="role-output" key={r.role}><strong>{names[r.role]}</strong><p>{r.text}</p></div>)}
  {t.mode==='roles'&&<div className="reading" aria-live="polite">
- {t.reading&&<div className="reading-meta"><strong>已调用 {t.reading.used} / {t.reading.budget} 次</strong>
+ {t.reading&&<div className="reading-meta"><strong>{en?'Calls used':'已调用'} {t.reading.used} / {t.reading.budget} {en?'':'次'}</strong>
  <span>127.0.0.1:{t.reading.port} · {t.reading.model}</span></div>}
  {t.a&&<p className={t.reading?.status==='conflict'?'error':''}>{t.a}</p>}
  {pending&&i===turns.length-1&&t.reading?.next&&!busy&&<>
- <p>发送问题和上方原文{t.reading.handoff?.length?'，附上'+t.reading.handoff.map(r=>roleNames[r]).join('、')+'的结果':''}。请仅使用可信本机服务。</p>
+ <p>{en?'Send the question and excerpt'+(t.reading.handoff?.length?' with results from '+t.reading.handoff.map(r=>names[r]).join(', '):'')+'. Use a trusted local service only.':<>发送问题和上方原文{t.reading.handoff?.length?'，附上'+t.reading.handoff.map(r=>names[r]).join('、')+'的结果':''}。请仅使用可信本机服务。</>}</p>
  <div className="tools">
- <button onClick={()=>void task(t.q,t.ticket,false)}>取消研读</button>
- <button className="new" onClick={()=>void task(t.q,t.ticket,true)}>{t.reading.status==='retry'?'重试':'确认'}{roleNames[t.reading.next]}</button>
+ <button onClick={()=>void task(t.q,t.ticket,false)}>{en?'Cancel reading':'取消研读'}</button>
+ <button className="new" onClick={()=>void task(t.q,t.ticket,true)}>{t.reading.status==='retry'?(en?'Retry ':'重试'):(en?'Confirm ':'确认')}{names[t.reading.next]}</button>
  </div></>}
  </div>}
  {busy&&i===turns.length-1&&<span className="pulse">●</span>}
  {t.error&&<p className="error">{t.error}</p>}
- {!busy&&<div className="actions"><button title={ui.copy} onClick={async()=>{try{await navigator.clipboard.writeText(t.saved?t.q:t.reading?.results.map(r=>roleNames[r.role]+'\n'+r.text).join('\n\n')||t.a||t.refs.map(x=>x.join('\n')).join('\n'));setNotice(ui.copied)}catch{setNotice(ui.copyHint)}}}><Icon name="copy"/></button>
+ {!busy&&<div className="actions"><button title={ui.copy} onClick={async()=>{try{await navigator.clipboard.writeText(t.saved?t.q:t.reading?.results.map(r=>names[r.role]+'\n'+r.text).join('\n\n')||t.a||t.refs.map(x=>x.join('\n')).join('\n'));setNotice(ui.copied)}catch{setNotice(ui.copyHint)}}}><Icon name="copy"/></button>
  <button onClick={()=>{setQ(t.q);input.current?.focus()}}>{ui.edit}</button></div>}
  </article>)}</section>}
  <div className="dock">
  <div className="compose">
  {mode==='roles'&&!pending&&<div className="role-options">
- <div role="group" aria-label="研读角色">{roleOrder.map(r=><button key={r} aria-pressed={selected.includes(r)}
+ <div role="group" aria-label={en?'Reading roles':'研读角色'}>{roleOrder.map(r=><button key={r} aria-pressed={selected.includes(r)}
  disabled={busy||selected.length===1&&selected.includes(r)}
- onClick={()=>setSelected(roleOrder.filter(v=>v===r?!selected.includes(v):selected.includes(v)))}>{roleNames[r]}</button>)}</div>
- <label className="mode">{source==='demo'?'示例':ui.library}<Icon name="down"/>
- <select aria-label="研读来源" value={source} disabled={busy} onChange={e=>setSource(e.target.value)}>
- <option value="demo">示例</option><option value="library">{ui.library}</option></select></label>
- <label className="mode">上限 {budget} 次<Icon name="down"/>
- <select aria-label="调用上限" value={budget} disabled={busy} onChange={e=>setBudget(Number(e.target.value))}>
- {[1,2,3,4].map(n=><option key={n} value={n}>{n} 次</option>)}</select></label>
+ onClick={()=>setSelected(roleOrder.filter(v=>v===r?!selected.includes(v):selected.includes(v)))}>{names[r]}</button>)}</div>
+ <label className="mode">{source==='demo'?ui.demo:ui.library}<Icon name="down"/>
+ <select aria-label={en?'Reading source':'研读来源'} value={source} disabled={busy} onChange={e=>setSource(e.target.value)}>
+ <option value="demo">{ui.demo}</option><option value="library">{ui.library}</option></select></label>
+ <label className="mode">{en?'Limit':'上限'} {budget} {en?'':'次'}<Icon name="down"/>
+ <select aria-label={en?'Call limit':'调用上限'} value={budget} disabled={busy} onChange={e=>setBudget(Number(e.target.value))}>
+ {[1,2,3,4].map(n=><option key={n} value={n}>{n} {en?(n===1?'call':'calls'):'次'}</option>)}</select></label>
  </div>}
  {attachment.name&&<button className="cite" onClick={()=>attach({name:'',text:''})}><Icon name="file"/>{attachment.name}<Icon name="close"/></button>}
- <textarea rows={2} aria-label={ui.ask} disabled={pending} placeholder={pending?'请先确认或取消当前研读。':mode==='roles'?(source==='demo'?'试试「排队为什么是一种社会规范？」':'输入书库研读问题…'):mode==='tools'?'搜索书库 月球、翻译 #1 或导出译文 #1…':mode==='local'?ui.localPrompt:mode==='demo'?ui.demoPrompt:ui.libraryPrompt}
+ <textarea rows={2} aria-label={ui.ask} disabled={pending} placeholder={pending?(en?'Confirm or cancel this reading first.':'请先确认或取消当前研读。'):mode==='roles'?(source==='demo'?ui.demoPrompt:ui.libraryPrompt):mode==='tools'?(en?'Search library Moon…':'搜索书库 月球、翻译 #1 或导出译文 #1…'):mode==='local'?ui.localPrompt:mode==='demo'?ui.demoPrompt:ui.libraryPrompt}
  value={q} ref={input} maxLength={1000} onChange={e=>setQ(e.target.value)}
  onCompositionStart={()=>composing.current=true} onCompositionEnd={()=>composing.current=false}
  onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!composing.current&&e.keyCode!==229){e.preventDefault();submit()}}}/>
@@ -652,12 +706,12 @@ function App(){
  <div className="spacer"/><button className="send" disabled={pending||(busy?taskBusy:!q.trim())} aria-label={busy?(taskBusy?ui.processing:ui.stop):ui.send} onClick={busy?cancel:submit}><Icon name={busy?'stop':'up'}/></button>
  </div></div>
  {home&&mode==='roles'&&source==='demo'&&<div className="examples"><button onClick={()=>{setQ(translations['zh-CN'].social);input.current?.focus()}}>{translations['zh-CN'].social}<Icon name="arrow"/></button></div>}
- {home&&mode==='tools'&&<div className="examples">{['搜索书库 月球','翻译 #1','导出原文 #1','采集目录 光学'].map(v=><button key={v} onClick={()=>{setQ(v);input.current?.focus()}}>{v}<Icon name="arrow"/></button>)}</div>}
+ {home&&mode==='tools'&&<div className="examples">{(en?['Search library Moon','Search library optics']:['搜索书库 月球','翻译 #1','导出原文 #1','采集目录 光学']).map(v=><button key={v} onClick={()=>{setQ(v);input.current?.focus()}}>{v}<Icon name="arrow"/></button>)}</div>}
  {home&&mode==='demo'&&<div className="examples">{[ui.socialLabel,ui.clinicLabel,ui.cuttingLabel].map((label,i)=><button key={i} onClick={()=>{setQ([ui.social,ui.clinic,ui.cutting][i]);input.current?.focus()}}>{label}<Icon name="arrow"/></button>)}</div>}
  </div>
  <footer>{mode==='roles'?ui.readPrivacy:mode==='tools'?ui.toolsPrivacy:mode==='local'?ui.localPrivacy:ui.privacy}　·　{ui.newline}</footer>
  </main>
- {panel==='life'?<LifePanel close={()=>setPanel('')}/>:panel==='classroom'?<Classroom close={()=>setPanel('')}/>:panel==='memory'?<MemoryPanel source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?ui.settings:ui.sources}</strong><div className="spacer"/><button aria-label={ui.close} onClick={()=>setPanel('')}><Icon name="close"/></button></header>
+ {panel==='life'?<LifePanel locale={locale} close={()=>setPanel('')}/>:panel==='classroom'?<Classroom locale={locale} close={()=>setPanel('')}/>:panel==='memory'?<MemoryPanel locale={locale} source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?ui.settings:ui.sources}</strong><div className="spacer"/><button aria-label={ui.close} onClick={()=>setPanel('')}><Icon name="close"/></button></header>
  {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('memory')}}><Icon name="graph"/>{ui.addGraph}</button></article>):<fieldset disabled={busy}>
  <small>{ui.endpoint}</small>
  <label>{ui.modelId}<input value={model} maxLength={128} onChange={e=>{setModel(e.target.value);tail.current=[];setCarry(false)}}/></label>

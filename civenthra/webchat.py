@@ -298,6 +298,8 @@ class ToolSession:
             if not entry:
                 raise ValueError("确认已使用或过期，请重新预览")
             if not body["confirmed"]:
+                if entry[3].get("locale") == "en":
+                    return {"summary": "Cancelled. No tool ran."}
                 return {"summary": "已取消，未执行工具。"}
             _, module, question, plan = entry
             if module.plan(question, self.workspace) != plan:

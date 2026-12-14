@@ -302,3 +302,14 @@ def test_preserve_bilingual_source(monkeypatch, tmp_path, locale):
     result = next(webchat.events(body, tmp_path))
     assert result["sources"][0][1] == hit["quote"]
     assert "书" in result["sources"][0][0]
+
+
+def test_english_tool_preview_and_cancel(serve):
+    def post(body):
+        status, _, raw = serve("/api/tools", body, **token(serve))
+        assert status == 200
+        return json.loads(raw)
+
+    preview = post({"question": "Search library Moon"})
+    assert "Read only" in preview["summary"]
+    assert "Cancelled" in post(dict(ticket=preview["ticket"], confirmed=False))["summary"]

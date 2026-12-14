@@ -112,3 +112,23 @@ def test_explicit_conflict_without_a_quote_still_stops(tmp_path):
     first = session.request(start(), None)
     result = session.request(step(first), lambda _: iter(['{"conflict":true}']))
     assert result["status"] == "conflict" and "ticket" not in result
+
+
+def test_english_role_requires_approval_and_verbatim_quote(tmp_path):
+    session = roles.Session(tmp_path)
+    calls = []
+
+    def stream(request):
+        calls.append(request.messages[0][1])
+        return reply("Order", "A queue")
+
+    body = start(locale="en", question="Why queue?", roles=["research"])
+    first = session.request(body, stream)
+    assert not calls and "A queue" in first["sources"][0][1]
+    done = session.request(step(first), stream)
+    assert done["status"] == "done" and "Quote:" in done["results"][0]["text"]
+    assert len(calls) == 1 and "Reply in English" in calls[0]
+    with pytest.raises(ValueError):
+        session.request(step(first), stream)
+    with pytest.raises(ValueError):
+        session.request(dict(body, locale="fr"), stream)

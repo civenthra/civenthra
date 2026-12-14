@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [2.0.0-rc.3] - 2026-12-14
+
+- Extend English workspace controls, local role prompts and read-only library search.
+- Measure top-five retrieval on private TXT samples with aggregate output.
+
 ## [2.0.0-rc.2] - 2026-12-14
 
 - Preview English chat, offline examples, library citations and local model confirmation.
