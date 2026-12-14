@@ -71,7 +71,8 @@ def run(hours, report, model=None, port=8080):
             require(now - previous <= 420, "sampling gap")
             previous = now
             with tempfile.TemporaryDirectory() as tmp:
-                result = exercise(Path(tmp), model, port)
+                # Windows TEMP can use an 8.3 alias. Canonicalize only our fresh sandbox.
+                result = exercise(Path(tmp).resolve(strict=True), model, port)
             count += 1
             record("sample", **result)
             remaining = hours * 3600 - (time.monotonic() - start)

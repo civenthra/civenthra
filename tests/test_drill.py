@@ -55,3 +55,20 @@ def test_interrupted_report(monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         drill.run(0, out)
     assert json.loads(out.getvalue().splitlines()[-1])["status"] == "interrupted"
+
+
+def test_owned_temp_is_canonical(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+
+    alias = tmp_path / "child" / ".."
+    (tmp_path / "child").mkdir()
+    monkeypatch.setattr(drill.tempfile, "TemporaryDirectory", lambda: nullcontext(str(alias)))
+    roots = []
+
+    def capture(root, *args):
+        roots.append(root)
+        return {}
+
+    monkeypatch.setattr(drill, "exercise", capture)
+    drill.run(0, io.StringIO())
+    assert roots == [tmp_path.resolve()]
