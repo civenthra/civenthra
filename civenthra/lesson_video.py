@@ -1,4 +1,5 @@
 """Optional FFmpeg export for freshly prepared, private lessons."""
+import json
 import shutil
 import subprocess
 
@@ -33,6 +34,28 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         event(start, end, 640, 23, "DACDBD",
               f"{source['title'][:38]}    /    § {source['section']}")
     return "".join(lines)
+
+
+def verify(folder, *, narration):
+    """Check each output track, allowing a small AAC/frame rounding difference."""
+    probe = shutil.which("ffprobe")
+    if not probe:
+        raise ValueError("MP4 verification needs ffprobe")
+    result = subprocess.run(
+        [probe, "-v", "error", "-protocol_whitelist", "file", "-show_entries",
+         "stream=codec_type,start_time,duration", "-of", "json", "lesson.mp4"],
+        cwd=folder, capture_output=True, check=True, timeout=30,
+    )
+    expected = ["audio", "video"] if narration else ["video"]
+    try:
+        tracks = json.loads(result.stdout)["streams"]
+        if (sorted(track["codec_type"] for track in tracks) == expected
+                and all(abs(float(track["start_time"])) <= 0.1
+                        and abs(float(track["duration"]) - 60) <= 0.1 for track in tracks)):
+            return
+    except (KeyError, ValueError, TypeError, OverflowError):
+        pass
+    raise ValueError("Expected 60-second lesson tracks starting together")
 
 
 def export(data, folder):
@@ -78,4 +101,5 @@ def export(data, folder):
                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", "lesson.mp4"])
     subprocess.run(cmd, cwd=folder, check=True, timeout=900)
+    verify(folder, narration="narration" in data)
     script.unlink()

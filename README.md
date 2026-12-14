@@ -17,6 +17,12 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v1.8.0 One-minute media preview
+
+In WebChat open **互动课堂**, start the sample or an indexed chapter, then select **一分钟课件**. Review six ten-second cuts against their source excerpts. Edit the Chinese captions and scene prompts before confirming. Template excerpts may repeat or be shortened. Edits apply only to the current export.
+
+Open `lessons/<id>/index.html` in your private workspace. The offline package includes SRT captions and source JSON. MP4 requires FFmpeg with libass and libx264, ffprobe and Chinese fonts. Video is silent unless a preauthorized narration track is selected. Audio is padded or trimmed to 60 seconds. H3 requires a separate authorized installation. The optional avatar and narration use `.private/avatar.mp4` and `.private/narration.wav` under the workspace. Permissions are checked again before publication. Plaintext exports cannot be recalled automatically. Stop use on expiry and do not redistribute.
+
 ## v1.7.0 Offline classroom preview
 
 In WebChat, open **互动课堂 → 开始示例课** for a Chinese sociology lesson, or enter an admitted, indexed book ID and a one-based section number. No model or network is required. A close-reading template uses chapter excerpts to build goals, an outline, explanation, reflection, review plan and 1–3 exact-text exercises. A chapter without usable evidence is rejected.

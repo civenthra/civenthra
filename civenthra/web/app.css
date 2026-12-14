@@ -143,3 +143,23 @@ aside{overflow-y:auto}
 .class-quiz p{font-size:12px;margin-bottom:0}
 .class-reset{margin-top:24px;color:var(--muted);font-size:13px}
 @media(max-width:540px){.classroom{width:100%}}
+
+/* One-minute lesson editor */
+.media-editor .graph-bar{margin:8px 0}
+.media-editor small{letter-spacing:0;font-variant-numeric:tabular-nums}
+.media-track{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:14px 0 8px}
+.media-track button{padding:6px 0;border-bottom:3px solid var(--line)}
+.media-track button.active{border-color:var(--accent)}
+.media-preview{border-radius:14px;background:var(--tint);padding:14px 16px}
+.media-preview small,.media-cut strong{color:var(--accent);font-size:12px}
+.media-preview div{margin:6px 0;font-size:17px;font-weight:550;line-height:1.6}
+.media-editor label small{float:right}
+.media-editor textarea{line-height:1.6;margin-bottom:0}
+.media-editor blockquote{font-size:13px;padding-block:3px}
+.media-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:6px}
+.classroom .media-options label{display:flex;gap:7px;align-items:center;cursor:pointer;margin:0;padding:6px 0;font-size:13px}
+.media-options input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.media-cut{display:flex;align-items:baseline;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.media-cut div{flex:1;min-width:0}
+.media-cut details{margin-top:0;border:0;padding:0;font-size:13px;color:var(--muted)}
+.media-cut p{margin-bottom:4px}

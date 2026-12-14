@@ -1,9 +1,10 @@
 import json
 import wave
+from types import SimpleNamespace
 
 import pytest
 
-from civenthra import lesson_media as media
+from civenthra import lesson_media as media, lesson_video
 from civenthra.authorizations import AuthorizationError, file_sha256
 
 
@@ -86,3 +87,48 @@ def test_h3_opt_in(tmp_path, monkeypatch):
     assert [r.prompt for r in requests] == ["sky", "sea"]
     assert [s["video"] for s in lesson["segments"]] == ["scene-01.mp4", "scene-02.mp4"]
     assert (tmp_path / "scene-02.mp4").read_bytes() == mp4_sample()
+
+
+@pytest.mark.parametrize("component", ["lesson-avatar", "lesson-narration", "minimax-h3"])
+def test_expiry_before_publication(tmp_path, approved, component):
+    auth = media.C.AUTHORIZATION_FILE
+    config = json.loads(auth.read_text("utf8"))
+    records = config["records"]
+    records["minimax-h3"] = dict(records["lesson-avatar"], component="minimax-h3",
+                                scopes=["local-educational-scene-generation"],
+                                constraints=["territory-reviewed", "no-redistribution"])
+    auth.write_text(json.dumps(config), "utf8")
+    (tmp_path / "scene-01.mp4").write_bytes(mp4_sample())
+    data = {"segments": [{"video": "scene-01.mp4"}]}
+    media.prepare(data, tmp_path, avatar=approved[0], narration=approved[1])
+    media.revalidate(data, tmp_path)
+    records[component]["expires_on"] = "2020-02-01"
+    auth.write_text(json.dumps(config), "utf8")
+    with pytest.raises(AuthorizationError, match="expired"):
+        media.revalidate(data, tmp_path)
+
+
+def test_staged_asset_changed(tmp_path, approved):
+    data = {}
+    media.prepare(data, tmp_path, avatar=approved[0])
+    (tmp_path / "avatar.mp4").write_bytes(b"replaced")
+    with pytest.raises(AuthorizationError, match="hash"):
+        media.revalidate(data, tmp_path)
+
+
+def test_verify_timed_tracks(tmp_path, monkeypatch):
+    monkeypatch.setattr(lesson_video.shutil, "which", lambda name: name)
+    video = dict(codec_type="video", start_time=0, duration=60)
+    audio = dict(codec_type="audio", start_time=0, duration=60.01)
+    report = dict(streams=[video, audio])
+    monkeypatch.setattr(lesson_video.subprocess, "run",
+                        lambda *a, **kw: SimpleNamespace(stdout=json.dumps(report)))
+    lesson_video.verify(tmp_path, narration=True)
+    for tracks in ([video], [video, dict(audio, duration=10)], [dict(video, duration=30), audio],
+                   [video, dict(audio, start_time=1)], [video, dict(audio, duration="NaN")], []):
+        report["streams"] = tracks
+        with pytest.raises(ValueError, match="60-second"):
+            lesson_video.verify(tmp_path, narration=True)
+    monkeypatch.setattr(lesson_video.shutil, "which", lambda name: None)
+    with pytest.raises(ValueError, match="ffprobe"):
+        lesson_video.verify(tmp_path, narration=False)

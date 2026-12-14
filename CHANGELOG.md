@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-14
+
+- Review and export six classroom segments with local captions, sources and optional authorized media.
+- Recheck staged permissions and validate MP4 track durations with ffprobe.
+
 ## [1.7.0] - 2026-12-13
 
 - Open an offline classroom with a sociology demo or an indexed chapter, keyword lookup and source-linked practice.

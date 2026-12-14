@@ -52,6 +52,37 @@ def _copy(source: Path, destination: Path) -> None:
         shutil.copyfileobj(src, dst)
 
 
+def _approval(role, path):
+    return require_authorization(
+        f"lesson-{role}", "local-educational-playback", C.DEPLOYMENT_TERRITORY,
+        path=C.AUTHORIZATION_FILE, artifact=path,
+        required_constraints=("identity-consent", "no-redistribution"),
+    )
+
+
+def revalidate(data: dict, folder: Path) -> None:
+    """Reread permissions for staged files after potentially long rendering."""
+    for role, filename in (("avatar", "avatar.mp4"), ("narration", "narration.wav")):
+        if role in data:
+            path = folder / filename
+            if data[role] != filename or path.is_symlink():
+                raise ValueError("Unexpected lesson attachment")
+            _approval(role, path)
+    segments = data.get("segments", [])
+    if any("video" in part for part in segments):
+        require_authorization(
+            "minimax-h3", "local-educational-scene-generation", C.DEPLOYMENT_TERRITORY,
+            path=C.AUTHORIZATION_FILE,
+            required_constraints=("territory-reviewed", "no-redistribution"),
+        )
+        for i, part in enumerate(segments, 1):
+            filename = f"scene-{i:02}.mp4"
+            path = folder / filename
+            if part.get("video") != filename or path.is_symlink():
+                raise ValueError("Unexpected scene attachment")
+            _check_mp4(path)
+
+
 def prepare(lesson: dict, folder: Path, *, h3=False, avatar=None, narration=None) -> None:
     """Attach local basenames only. The caller validates review and stages publication."""
     media = {}
@@ -61,11 +92,7 @@ def prepare(lesson: dict, folder: Path, *, h3=False, avatar=None, narration=None
         path = Path(source)
         if path.suffix.lower() != suffix or not path.is_file():
             raise ValueError(f"Expected a local {suffix} file for {role}")
-        approval = require_authorization(
-            f"lesson-{role}", "local-educational-playback", C.DEPLOYMENT_TERRITORY,
-            path=C.AUTHORIZATION_FILE, artifact=path,
-            required_constraints=("identity-consent", "no-redistribution"),
-        )
+        approval = _approval(role, path)
         destination = folder / (role + suffix)
         _copy(path, destination)
         if file_sha256(destination) != approval["input_sha256"]:
