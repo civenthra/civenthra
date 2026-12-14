@@ -1,3 +1,4 @@
+import {translations, readLocale, type Locale} from './i18n'
 import {useState,useRef,useEffect, Fragment} from 'react'
 import {createRoot} from 'react-dom/client'
 
@@ -47,11 +48,9 @@ type Reading={
  next?:Role,used:number,budget:number,handoff:Role[],results:{role:Role,text:string}[],
  model:string,port:string
 }
-type Turn={reading?:Reading,ticket?:string,q:string,a:string,refs:Source[],error?:string,mode:Mode}
+type Turn={saved?:boolean,reading?:Reading,ticket?:string,q:string,a:string,refs:Source[],error?:string,mode:Mode}
 type History={id:string,title:string,questions:string[]}
 type Draft={mode:Mode,question:string,model:string,port:string,history:Source[],attachment:string,topic:string,offset:number}
-const modes={demo:'离线示例',library:'我的书库',local:'本机模型',tools:'对话工具',roles:'协作研读'}
-const samples=['排队为什么是一种社会规范？','诊所是怎样安排等候顺序的？','有人插队时，大家会怎么做？']
 function inline(s:string){
  return s.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((v,i)=>v.startsWith('**')?<strong key={i}>{v.slice(2,-2)}</strong>:v.startsWith('`')?<code key={i}>{v.slice(1,-1)}</code>:v)
 }
@@ -412,6 +411,9 @@ function LifePanel({close}:{close:()=>void}){
  </fieldset></section>
 }
 function App(){
+ const [locale,setLocale]=useState<Locale>(readLocale)
+ const ui=translations[locale]
+ const modes={demo:ui.demo,library:ui.library,local:ui.local,tools:ui.tools,roles:ui.roles}
  const [dark,setDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches)
  const [side,setSide]=useState(()=>innerWidth>820),[panel,setPanel]=useState<'settings'|'sources'|'classroom'|'life'|'memory'|''>('')
  const [mode,setMode]=useState<Mode>('demo'),[model,setModel]=useState('local'),[port,setPort]=useState('8080')
@@ -423,12 +425,19 @@ function App(){
  const input=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null),messages=useRef<HTMLDivElement>(null)
  const current=useRef<AbortController|null>(null),composing=useRef(false),topic=useRef(''),offset=useRef(0),generation=useRef(0)
  const tail=useRef<Source[]>([]),modal=useRef<HTMLDialogElement>(null)
- useEffect(()=>{const el=input.current!;el.style.height='auto';el.style.height=Math.min(180,el.scrollHeight)+'px'},[q])
+ useEffect(()=>{const el=input.current!;el.style.height='auto';el.style.height=Math.min(180,el.scrollHeight)+'px'},[q,locale])
  useEffect(()=>{const el=messages.current;if(el)el.scrollTop=el.scrollHeight},[turns])
  useEffect(()=>{if(review)modal.current?.showModal();else modal.current?.close()},[review])
  useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(''),4500);return()=>clearTimeout(t)},[notice])
+ useEffect(()=>{document.documentElement.lang=locale;document.title=ui.title},[locale,ui])
+ function changeLanguage(value:string){
+  if(value!=='zh-CN'&&value!=='en')return
+  setLocale(value);setNotice('')
+  if(mode==='demo'){topic.current='';offset.current=0}
+  try{localStorage.setItem('civ.locale',value)}catch{/* Continue in memory when storage is disabled. */}
+ }
  function cancel(){
-  if(current.current){current.current.abort();setTurns(list=>list.map((v,i)=>i===list.length-1?{...v,error:"已停止接收"}:v))}
+  if(current.current){current.current.abort();setTurns(list=>list.map((v,i)=>i===list.length-1?{...v,error:ui.stopped}:v))}
   current.current=null;setBusy(false)
  }
  function forget(){
@@ -437,7 +446,7 @@ function App(){
  }
  function reset(saved?:History){
   cancel();forget();setActive(saved?.id||'');setPanel('');setQ('')
-  setTurns(saved?saved.questions.map(question=>({q:question,a:'仅保存了问题，请重新提问。',refs:[],mode})):[])
+  setTurns(saved?saved.questions.map(question=>({q:question,a:"",saved:true,refs:[],mode})):[])
   if(innerWidth<=820)setSide(false)
   input.current?.focus()
  }
@@ -448,26 +457,26 @@ function App(){
  }
  function persist(list:History[]){
   try{sessionStorage.setItem('civ.questions',JSON.stringify(list));setHistory(list);return true}
-  catch{setNotice('浏览器存储不可用，请检查隐私设置');return false}
+  catch{setNotice(ui.noStorage);return false}
  }
  function save(){
   if(!turns.length)return
-  const title=prompt('仅以明文保存标题与问题至当前标签页，关闭后失效。请勿保存敏感内容。',turns[0].q.slice(0,20))?.trim()
+  const title=prompt(ui.savePrompt,turns[0].q.slice(0,20))?.trim()
   if(!title)return
   const id=active||crypto.randomUUID()
-  if(persist([{id,title,questions:turns.map(t=>t.q)},...history.filter(h=>h.id!==id)])){setActive(id);setNotice('问题已暂存至当前标签页')}
+  if(persist([{id,title,questions:turns.map(t=>t.q)},...history.filter(h=>h.id!==id)])){setActive(id);setNotice(ui.saved)}
  }
  async function loadFile(f?:File){
   if(!f||busy||review)return
-  if(!/\.(txt|md)$/i.test(f.name)||f.size>24000)return setNotice('仅支持 24 KB 内的 UTF-8 TXT 或 Markdown 文件')
+  if(!/\.(txt|md)$/i.test(f.name)||f.size>24000)return setNotice(ui.fileType)
   switchMode('local')
   const version=++generation.current
   try{
    const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
    if(version!==generation.current)return
    if(!text.trim()||text.includes('\0')||text.length>6000)throw Error()
-   attach({name:f.name,text});setNotice('已加入本机模型草稿，尚未发送')
-  }catch{setNotice('请使用 6000 字以内的 UTF-8 纯文本')}
+   attach({name:f.name,text});setNotice(ui.attached)
+  }catch{setNotice(ui.fileSize)}
  }
  async function task(question:string,ticket?:string,confirmed?:boolean){
   const reading=mode==='roles'
@@ -476,7 +485,7 @@ function App(){
   current.current=controller;setBusy(true);if(!ticket)setQ('')
   const old=ticket?turns.slice(0,-1):turns
   const previous=ticket?turns[turns.length-1]:undefined
-  const t:Turn={q:question,a:confirmed?'执行中，离开页面不会中止已确认的任务。':'',refs:previous?.refs||[],reading:previous?.reading,mode}
+  const t:Turn={q:question,a:confirmed?ui.running:'',refs:previous?.refs||[],reading:previous?.reading,mode}
   const body=ticket?{ticket,confirmed}:reading?{question,source,roles:selected,budget,model:model.trim(),port:Number(port)}:{question}
   setTurns([...old,t])
   try{
@@ -490,7 +499,7 @@ function App(){
     t.reading={...data,model:previous?.reading?.model??model.trim(),port:previous?.reading?.port??String(Number(port))}
    }
   }catch{
-   t.a='';t.error='连接中断，请核对任务结果再重试。'
+   t.a='';t.error=ui.disconnected
   }finally{
    if(current.current===controller){setTurns([...old,{...t}]);current.current=null;setBusy(false)}
   }
@@ -513,8 +522,8 @@ function App(){
   try{
    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json',
     'X-Civenthra-Token':document.querySelector<HTMLMetaElement>('meta[name="token"]')!.content},
-    body:JSON.stringify({...d,confirmed:d.mode==='local'}),signal:controller.signal})
-   if(!r.ok||!r.body)throw Error('请求失败，请检查配置或刷新页面。')
+    body:JSON.stringify({...d,locale,confirmed:d.mode==='local'}),signal:controller.signal})
+   if(!r.ok||!r.body)throw Error(ui.configError)
    const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
    let buf='',done=false
    while(!done){
@@ -537,13 +546,13 @@ function App(){
     }
     update()
    }
-   if(!done)throw Error('连接中断，回答可能不完整。')
+   if(!done)throw Error(ui.incomplete)
    if(d.mode==='local'&&carry&&!d.attachment)tail.current=[...d.history,[d.question,t.a] as Source].slice(-3)
    if(d.attachment){attach({name:'',text:''});tail.current=[]}
-   if(!t.a&&!t.refs.length)t.a='没有找到匹配原文，请更换关键词。'
+   if(!t.a&&!t.refs.length)t.a=ui.noMatches
   }catch(err){
    if(controller.signal.aborted)return
-   t.error=err instanceof Error?err.message:'请求失败'
+   t.error=err instanceof Error?err.message:ui.failed
   }finally{
 
    if(current.current===controller){update();current.current=null;setBusy(false)}
@@ -562,40 +571,43 @@ function App(){
  return <div className={'app '+(dark?'dark ':'')+(side?'expanded ':'')+(home?'home':'')}
  onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(e.relatedTarget===null)setDrag(false)}}
  onDrop={e=>{e.preventDefault();setDrag(false);void loadFile(e.dataTransfer.files[0])}}>
- {side&&<><button className="scrim" aria-label="关闭侧栏" onClick={()=>setSide(false)}/>
+ {side&&<><button className="scrim" aria-label={ui.closeSidebar} onClick={()=>setSide(false)}/>
  <aside>
- <div className="brand"><Planet/>文明穹顶<button title="收起侧栏" onClick={()=>setSide(false)}><Icon name="side"/></button></div>
- <button className="new" onClick={()=>reset()}><Icon name="pen"/>新建对话<kbd>＋</kbd></button>
- <label className="search"><Icon name="search"/><input aria-label="搜索会话" placeholder="搜索历史会话" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
- <small>工作空间</small>
+ <div className="brand"><Planet/>{ui.brand}<button title={ui.collapse} onClick={()=>setSide(false)}><Icon name="side"/></button></div>
+ <button className="new" onClick={()=>reset()}><Icon name="pen"/>{ui.newChat}<kbd>＋</kbd></button>
+ <label className="search"><Icon name="search"/><input aria-label={ui.search} placeholder={ui.searchHint} value={filter} onChange={e=>setFilter(e.target.value)}/></label>
+ <small>{ui.workspace}</small>
  {(['demo','library','local','tools','roles'] as Mode[]).map((m,i)=><button key={m} disabled={busy} className={'nav '+(mode===m?'active':'')} onClick={()=>switchMode(m)}>
  <Icon name={(['chat','book','chip','tune','team'] as SymbolName[])[i]}/>{modes[m]}{mode===m&&<i/>}</button>)}
- <button className={'nav '+(panel==='classroom'?'active':'')} onClick={()=>{setPanel('classroom');if(innerWidth<=820)setSide(false)}}><Icon name="school"/>互动课堂</button>
- <button className={'nav '+(panel==='memory'?'active':'')} onClick={()=>{setRefs([]);setPanel('memory');if(innerWidth<=820)setSide(false)}}><Icon name="graph"/>知识图谱</button>
- <button className={'nav '+(panel==='life'?'active':'')} onClick={()=>{setPanel('life');if(innerWidth<=820)setSide(false)}}><Icon name="life"/>生活记录</button>
- <small>本页暂存的问题</small>
+ <button className={'nav '+(panel==='classroom'?'active':'')} onClick={()=>{setPanel('classroom');if(innerWidth<=820)setSide(false)}}><Icon name="school"/>{ui.classroom}</button>
+ <button className={'nav '+(panel==='memory'?'active':'')} onClick={()=>{setRefs([]);setPanel('memory');if(innerWidth<=820)setSide(false)}}><Icon name="graph"/>{ui.graph}</button>
+ <button className={'nav '+(panel==='life'?'active':'')} onClick={()=>{setPanel('life');if(innerWidth<=820)setSide(false)}}><Icon name="life"/>{ui.life}</button>
+ <small>{ui.questions}</small>
  <div className="history">{history.filter(h=>h.title.toLowerCase().includes(filter.toLowerCase())).map(h=><div className={active===h.id?'active':''} key={h.id}>
- <button onClick={()=>reset(h)}>{h.title}</button><button title="删除" onClick={()=>{if(confirm('从浏览器删除这组问题？')&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
- {!history.length&&<p>关闭标签页后清除</p>}</div>
- <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>模型设置</button>
- <div className="foot">CIVENTHRA <span>v2.0.0-rc.1</span></div></aside></>}
+ <button onClick={()=>reset(h)}>{h.title}</button><button title={ui.delete} onClick={()=>{if(confirm(ui.deletePrompt)&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
+ {!history.length&&<p>{ui.cleared}</p>}</div>
+ <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>{ui.settings}</button>
+ <div className="foot">CIVENTHRA <span>v2.0.0-rc.2</span></div></aside></>}
  <main>
- <header>{!side&&<button title="打开侧栏" onClick={()=>setSide(true)}><Icon name="side"/></button>}
- <strong>{home?'新对话':turns[0].q}</strong><div className="spacer"/>
- <span className="badge"><i/>{mode==='local'?'本机回环':mode==='roles'||mode==='tools'?'逐次确认':'离线模式'}</span>
- {!home&&<button title="保存问题" disabled={busy} onClick={save}><Icon name="save"/></button>}
- <button title="切换主题" onClick={()=>setDark(!dark)}><Icon name={dark?'sun':'moon'}/></button>
- <button title="模型设置" onClick={()=>setPanel(panel==='settings'?'':'settings')}><Icon name="tune"/></button>
+ <header>{!side&&<button title={ui.openSidebar} onClick={()=>setSide(true)}><Icon name="side"/></button>}
+ <strong>{home?ui.newTitle:turns[0].q}</strong><div className="spacer"/>
+ <select className="language" aria-label="Language / 语言" value={locale} disabled={busy||!!review} onChange={e=>changeLanguage(e.target.value)}>
+ <option value="zh-CN" lang="zh-CN">中文</option><option value="en" lang="en">English (preview)</option>
+ </select>
+ <span className="badge"><i/>{mode==='local'?ui.loopback:mode==='roles'||mode==='tools'?ui.perRequest:ui.offline}</span>
+ {!home&&<button title={ui.save} disabled={busy} onClick={save}><Icon name="save"/></button>}
+ <button title={ui.theme} onClick={()=>setDark(!dark)}><Icon name={dark?'sun':'moon'}/></button>
+ <button title={ui.settings} onClick={()=>setPanel(panel==='settings'?'':'settings')}><Icon name="tune"/></button>
  </header>
- {home?<><Terrain/><div className="hero"><div className="mark"><Planet/></div><h1>{mode==='roles'?'一起研读哪段原文？':'今天想探索什么？'}</h1>
- <p>{mode==='roles'?'选择一个或多个角色，预览原文后逐一确认。':mode==='tools'?'先预览范围与费用，确认后执行一次。':mode==='demo'?'从一段原文开始，试试离线对话。':mode==='library'?'检索已入库的原著，逐条核对出处。':'连接本机模型，发送前逐次确认。'}</p></div></>:
+ {home?<><Terrain/><div className="hero"><div className="mark"><Planet/></div><h1>{mode==='roles'?ui.readTitle:ui.welcome}</h1>
+ <p>{mode==='roles'?ui.readHint:mode==='tools'?ui.toolsHint:mode==='demo'?ui.demoHint:mode==='library'?ui.libraryHint:ui.localHint}</p></div></>:
  <section className="thread" ref={messages}>{turns.map((t,i)=><article key={i}>
  <div className="question">{t.q}</div>
- <div className="by"><Planet/>{t.mode==='roles'?'协作研读':t.mode==='tools'?(t.ticket&&i===turns.length-1&&mode==='tools'?'待确认 · 5 分钟内有效':'对话工具'):t.mode==='local'?'模型生成 · 未经核实':t.mode==='demo'?'原创示例':'书库原文'}</div>
- {t.mode==='local'?<Markdown text={t.a}/>:t.mode!=='roles'&&t.a&&<p>{t.a}</p>}
+ <div className="by"><Planet/>{t.mode==='roles'?ui.roles:t.mode==='tools'?(t.ticket&&i===turns.length-1&&mode==='tools'?ui.expires:ui.tools):t.mode==='local'?ui.unverified:t.mode==='demo'?ui.original:ui.passage}</div>
+ {t.saved?<p>{ui.savedOnly}</p>:t.mode==='local'?<Markdown text={t.a}/>:t.mode!=='roles'&&t.a&&<p>{t.a}</p>}
  {t.ticket&&t.mode==='tools'&&i===turns.length-1&&mode==='tools'&&!busy&&<div className="tools">
- <button onClick={()=>void task(t.q,t.ticket,false)}>取消</button>
- <button className="new" onClick={()=>void task(t.q,t.ticket,true)}>确认执行一次</button></div>}
+ <button onClick={()=>void task(t.q,t.ticket,false)}>{ui.cancel}</button>
+ <button className="new" onClick={()=>void task(t.q,t.ticket,true)}>{ui.execute}</button></div>}
  {t.refs.map(([label,text],j)=><div key={j}><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('sources')}}><Icon name="book"/>{label}<Icon name="arrow"/></button></div>)}
  {t.reading?.results.map(r=><div className="role-output" key={r.role}><strong>{roleNames[r.role]}</strong><p>{r.text}</p></div>)}
  {t.mode==='roles'&&<div className="reading" aria-live="polite">
@@ -611,8 +623,8 @@ function App(){
  </div>}
  {busy&&i===turns.length-1&&<span className="pulse">●</span>}
  {t.error&&<p className="error">{t.error}</p>}
- {!busy&&<div className="actions"><button title="复制内容" onClick={async()=>{try{await navigator.clipboard.writeText(t.reading?.results.map(r=>roleNames[r.role]+'\n'+r.text).join('\n\n')||t.a||t.refs.map(x=>x.join('\n')).join('\n'));setNotice('已复制')}catch{setNotice('请手动选择复制')}}}><Icon name="copy"/></button>
- <button onClick={()=>{setQ(t.q);input.current?.focus()}}>重新编辑</button></div>}
+ {!busy&&<div className="actions"><button title={ui.copy} onClick={async()=>{try{await navigator.clipboard.writeText(t.saved?t.q:t.reading?.results.map(r=>roleNames[r.role]+'\n'+r.text).join('\n\n')||t.a||t.refs.map(x=>x.join('\n')).join('\n'));setNotice(ui.copied)}catch{setNotice(ui.copyHint)}}}><Icon name="copy"/></button>
+ <button onClick={()=>{setQ(t.q);input.current?.focus()}}>{ui.edit}</button></div>}
  </article>)}</section>}
  <div className="dock">
  <div className="compose">
@@ -620,45 +632,45 @@ function App(){
  <div role="group" aria-label="研读角色">{roleOrder.map(r=><button key={r} aria-pressed={selected.includes(r)}
  disabled={busy||selected.length===1&&selected.includes(r)}
  onClick={()=>setSelected(roleOrder.filter(v=>v===r?!selected.includes(v):selected.includes(v)))}>{roleNames[r]}</button>)}</div>
- <label className="mode">{source==='demo'?'示例':'我的书库'}<Icon name="down"/>
+ <label className="mode">{source==='demo'?'示例':ui.library}<Icon name="down"/>
  <select aria-label="研读来源" value={source} disabled={busy} onChange={e=>setSource(e.target.value)}>
- <option value="demo">示例</option><option value="library">我的书库</option></select></label>
+ <option value="demo">示例</option><option value="library">{ui.library}</option></select></label>
  <label className="mode">上限 {budget} 次<Icon name="down"/>
  <select aria-label="调用上限" value={budget} disabled={busy} onChange={e=>setBudget(Number(e.target.value))}>
  {[1,2,3,4].map(n=><option key={n} value={n}>{n} 次</option>)}</select></label>
  </div>}
  {attachment.name&&<button className="cite" onClick={()=>attach({name:'',text:''})}><Icon name="file"/>{attachment.name}<Icon name="close"/></button>}
- <textarea rows={2} aria-label="输入问题" disabled={pending} placeholder={pending?'请先确认或取消当前研读。':mode==='roles'?(source==='demo'?'试试「排队为什么是一种社会规范？」':'输入书库研读问题…'):mode==='tools'?'搜索书库 月球、翻译 #1 或导出译文 #1…':mode==='local'?'向本机模型提问，或拖入文本文件…':mode==='demo'?'输入你的问题，试试「排队为什么是一种社会规范？」':'输入书库检索词…'}
+ <textarea rows={2} aria-label={ui.ask} disabled={pending} placeholder={pending?'请先确认或取消当前研读。':mode==='roles'?(source==='demo'?'试试「排队为什么是一种社会规范？」':'输入书库研读问题…'):mode==='tools'?'搜索书库 月球、翻译 #1 或导出译文 #1…':mode==='local'?ui.localPrompt:mode==='demo'?ui.demoPrompt:ui.libraryPrompt}
  value={q} ref={input} maxLength={1000} onChange={e=>setQ(e.target.value)}
  onCompositionStart={()=>composing.current=true} onCompositionEnd={()=>composing.current=false}
  onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!composing.current&&e.keyCode!==229){e.preventDefault();submit()}}}/>
  <div className="tools">
  <input hidden type="file" accept=".txt,.md" ref={file} onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value=''}}/>
- {mode!=='roles'&&<button title="加入本机模型草稿 · TXT / MD" disabled={busy} onClick={()=>file.current?.click()}><Icon name="plus"/></button>}
+ {mode!=='roles'&&<button title={ui.attach} disabled={busy} onClick={()=>file.current?.click()}><Icon name="plus"/></button>}
  <label className="mode"><Icon name={mode==='roles'?'team':mode==='local'?'chip':'book'}/>{modes[mode]}<Icon name="down"/>
- <select aria-label="对话模式" disabled={busy} value={mode} onChange={e=>switchMode(e.target.value as Mode)}>{Object.entries(modes).map(([key,v])=><option key={key} value={key}>{v}</option>)}</select></label>
- <div className="spacer"/><button className="send" disabled={pending||(busy?taskBusy:!q.trim())} aria-label={busy?(taskBusy?'处理中':'停止'):'发送'} onClick={busy?cancel:submit}><Icon name={busy?'stop':'up'}/></button>
+ <select aria-label={ui.mode} disabled={busy} value={mode} onChange={e=>switchMode(e.target.value as Mode)}>{Object.entries(modes).map(([key,v])=><option key={key} value={key}>{v}</option>)}</select></label>
+ <div className="spacer"/><button className="send" disabled={pending||(busy?taskBusy:!q.trim())} aria-label={busy?(taskBusy?ui.processing:ui.stop):ui.send} onClick={busy?cancel:submit}><Icon name={busy?'stop':'up'}/></button>
  </div></div>
- {home&&mode==='roles'&&source==='demo'&&<div className="examples"><button onClick={()=>{setQ(samples[0]);input.current?.focus()}}>{samples[0]}<Icon name="arrow"/></button></div>}
+ {home&&mode==='roles'&&source==='demo'&&<div className="examples"><button onClick={()=>{setQ(translations['zh-CN'].social);input.current?.focus()}}>{translations['zh-CN'].social}<Icon name="arrow"/></button></div>}
  {home&&mode==='tools'&&<div className="examples">{['搜索书库 月球','翻译 #1','导出原文 #1','采集目录 光学'].map(v=><button key={v} onClick={()=>{setQ(v);input.current?.focus()}}>{v}<Icon name="arrow"/></button>)}</div>}
- {home&&mode==='demo'&&<div className="examples">{['理解社会规范','换个生活场景','观察插队现象'].map((label,i)=><button key={i} onClick={()=>{setQ(samples[i]);input.current?.focus()}}>{label}<Icon name="arrow"/></button>)}</div>}
+ {home&&mode==='demo'&&<div className="examples">{[ui.socialLabel,ui.clinicLabel,ui.cuttingLabel].map((label,i)=><button key={i} onClick={()=>{setQ([ui.social,ui.clinic,ui.cutting][i]);input.current?.focus()}}>{label}<Icon name="arrow"/></button>)}</div>}
  </div>
- <footer>{mode==='roles'?'本机模型 · 重试计入上限':mode==='tools'?'仅执行指定工具 · 联网默认关闭':mode==='local'?'仅连接本机服务 · 请核对生成内容':'本机检索 · 不调用模型'}　·　Shift + Enter 换行</footer>
+ <footer>{mode==='roles'?ui.readPrivacy:mode==='tools'?ui.toolsPrivacy:mode==='local'?ui.localPrivacy:ui.privacy}　·　{ui.newline}</footer>
  </main>
- {panel==='life'?<LifePanel close={()=>setPanel('')}/>:panel==='classroom'?<Classroom close={()=>setPanel('')}/>:panel==='memory'?<MemoryPanel source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?'模型设置':'原文与出处'}</strong><div className="spacer"/><button aria-label="关闭" onClick={()=>setPanel('')}><Icon name="close"/></button></header>
- {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('memory')}}><Icon name="graph"/>记入图谱</button></article>):<fieldset disabled={busy}>
- <small>本机 · llama.cpp</small>
- <label>模型 ID<input value={model} maxLength={128} onChange={e=>{setModel(e.target.value);tail.current=[];setCarry(false)}}/></label>
- <label>端口<input value={port} inputMode="numeric" onChange={e=>{setPort(e.target.value);tail.current=[];setCarry(false)}}/></label>
- {mode!=='roles'&&<label><input type="checkbox" checked={carry} onChange={e=>{tail.current=[];setCarry(e.target.checked)}}/> 携带最近三轮本机上文</label>}
- <p>仅访问 127.0.0.1。切换模式或修改设置会清空上文。含附件的轮次不会加入上文。</p>
- {mode==='roles'?<><p>模型设置仅对新研读生效。已预览的任务继续使用原设置。</p><button className="new" onClick={()=>setPanel('')}>返回研读</button></>:<button className="new" onClick={()=>{switchMode('local');setPanel('')}}>使用本机模型</button>}</fieldset>}</section>}
- {drag&&<div className="drop">松开以加入本机草稿 · TXT / MD</div>}
+ {panel==='life'?<LifePanel close={()=>setPanel('')}/>:panel==='classroom'?<Classroom close={()=>setPanel('')}/>:panel==='memory'?<MemoryPanel source={refs[0]} close={()=>{setRefs([]);setPanel('')}}/>:panel&&<section className="panel"><header><strong>{panel==='settings'?ui.settings:ui.sources}</strong><div className="spacer"/><button aria-label={ui.close} onClick={()=>setPanel('')}><Icon name="close"/></button></header>
+ {panel==='sources'?refs.map(([label,text],i)=><article key={i}><h3>{label}</h3><p>{text}</p><button className="cite" onClick={()=>{setRefs([[label,text]]);setPanel('memory')}}><Icon name="graph"/>{ui.addGraph}</button></article>):<fieldset disabled={busy}>
+ <small>{ui.endpoint}</small>
+ <label>{ui.modelId}<input value={model} maxLength={128} onChange={e=>{setModel(e.target.value);tail.current=[];setCarry(false)}}/></label>
+ <label>{ui.port}<input value={port} inputMode="numeric" onChange={e=>{setPort(e.target.value);tail.current=[];setCarry(false)}}/></label>
+ {mode!=='roles'&&<label><input type="checkbox" checked={carry} onChange={e=>{tail.current=[];setCarry(e.target.checked)}}/> {ui.carry}</label>}
+ <p>{ui.contextHint}</p>
+ {mode==='roles'?<><p>{ui.readingSettings}</p><button className="new" onClick={()=>setPanel('')}>{ui.back}</button></>:<button className="new" onClick={()=>{switchMode('local');setPanel('')}}>{ui.useLocal}</button>}</fieldset>}</section>}
+ {drag&&<div className="drop">{ui.drop}</div>}
  {notice&&<div className="toast" role="status">{notice}</div>}
- <dialog ref={modal} onCancel={()=>setReview(null)}>{review&&<><h2>核对本次发送内容</h2>
- <p>127.0.0.1:{review.port} · {review.model}　仅使用可信服务，服务可能记录输入。</p>
+ <dialog ref={modal} onCancel={()=>setReview(null)}>{review&&<><h2>{ui.review}</h2>
+ <p>127.0.0.1:{review.port} · {review.model}　{ui.warning}</p>
  <pre>{[...review.history.flat(),review.question,review.attachment].filter(Boolean).join('\n\n')}</pre>
- <div className="tools"><button onClick={()=>setReview(null)}>取消</button><button className="new" onClick={()=>void send(review)}>确认发送一次</button></div></>}</dialog>
+ <div className="tools"><button onClick={()=>setReview(null)}>{ui.cancel}</button><button className="new" onClick={()=>void send(review)}>{ui.once}</button></div></>}</dialog>
  </div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

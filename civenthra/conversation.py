@@ -17,6 +17,13 @@ SAMPLE = (
 )
 
 
+SAMPLE_EN = (
+    "A queue is a social norm. New arrivals join the back even when nobody directs them.",
+    "At a clinic, patients take numbers and sit apart. The numbers preserve the order of arrival.",
+    "When someone cuts in at a bus stop, other passengers may speak up. Their response reinforces the rule.",
+)
+
+
 class History:
     """Persist questions only. No source text, credentials or model permissions."""
     def __init__(self, store):
@@ -41,16 +48,29 @@ class History:
 
 
 def topic(question, previous):
-    follow = re.search(r"另一个|再举|还有呢|继续|上面|刚才|为什么呢|another example|tell me more",
+    follow = re.search(r"另一个|再举|还有呢|继续|上面|刚才|为什么呢|another example|tell me more|one more example|what else",
                        question, re.I)
     return previous if follow and previous else question
 
 
-def retrieve(folder, query, offset):
+def retrieve(folder, query, offset, *, locale='zh-CN'):
     decision = safety.assess(query, [])
     if not decision["allowed"]:
         raise ValueError(decision["notice"])
     if folder is None:
+        if locale == "en":
+            words = set(tokenize(query))
+            if words & {"clinic", "patients", "numbers"} or "诊所" in query:
+                start = 1
+            elif words & {"cuts", "cutting", "cut", "bus", "jumping"} or "插队" in query:
+                start = 2
+            elif words & {"queue", "queues", "queuing", "queueing", "line", "lines", "norm",
+                          "norms", "sociology", "waiting"} or "排队" in query or "规范" in query:
+                start = 0
+            else:
+                return ()
+            i = (start + offset) % len(SAMPLE_EN)
+            return ((f"Original example · Queue observations § {i+1}", SAMPLE_EN[i]),)
         terms = {t.lower() for t in tokenize(query) if len(t) > 1}
         if not terms.intersection({"社会学", "sociology", "queue", "queueing", "norm", "排队", "规范"}):
             if not any(term in text for term in terms for text in SAMPLE):

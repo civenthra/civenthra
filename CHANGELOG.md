@@ -5,6 +5,11 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [2.0.0-rc.2] - 2026-12-14
+
+- Preview English chat, offline examples, library citations and local model confirmation.
+- Add bilingual trial sheets and reproducible synthetic search benchmarks.
+
 ## [2.0.0-rc.1] - 2026-12-14
 
 - Add private journals, inventory and dated checklists to the Chinese WebChat workspace.

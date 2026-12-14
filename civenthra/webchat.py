@@ -34,11 +34,41 @@ class Rejected(ValueError):
     """Only fixed, safe messages may be exposed to the browser."""
 
 
-def checked(text):
+EN_ERRORS = {
+    "文本格式错误": "Invalid text.",
+    "模型输出过长或超时": "Model output exceeded the length or time limit.",
+    "模型连接提前结束": "The model connection closed early.",
+    "模型未能完成请求": "The model could not complete the request.",
+    "模型未正常完成或返回了不支持的工具调用": "The model stopped unexpectedly or requested an unsupported tool.",
+    "模型回复过长": "The model response was too long.",
+    "模型未返回文字": "The model returned no text.",
+    "请输入 1–1000 字的问题": "Enter a question of 1–1,000 characters.",
+    "附件只可在确认后交给本机模型": "Attachments require confirmation in local model mode.",
+    "请重置对话": "Please start a new chat.",
+    "本机模型需逐次确认发送": "Confirm each request before sending it to the local model.",
+    "上下文最多三轮": "Include at most three previous turns.",
+    "上下文格式错误": "Invalid chat history.",
+    "请缩短附件或清除上下文": "Shorten the attachment or clear the chat context.",
+    "书库不可用，请核对目录、入库与索引状态": "Library unavailable. Check the workspace, admission and index.",
+    "连接失败或超时，请检查本机服务与端口": "Connection failed or timed out. Check the local server and port.",
+    "请检查模型、端口、上下文长度和响应格式": "Check the model ID, port, context length and response format.",
+    "正在处理其他请求，请稍后重试": "Busy. Try again shortly.",
+}
+
+
+def localized(body, message):
+    if body.get("locale") != "en":
+        return message
+    if message.startswith("本机模型 HTTP "):
+        return "Local model HTTP " + message.split("，")[0].split()[-1] + ". Check the server settings."
+    return EN_ERRORS.get(message, message)
+
+
+def checked(text, locale="auto"):
     if not isinstance(text, str) or "\x00" in text:
         raise Rejected("文本格式错误")
     text.encode("utf-8")
-    decision = safety.assess(text, [])
+    decision = safety.assess(text, [], language=locale)
     if not decision["allowed"]:
         raise Rejected(decision["notice"])
     return text
@@ -103,7 +133,10 @@ def stream(request):
 
 def events(body, workspace):
     mode = body.get("mode")
-    question = checked(body.get("question")).strip()
+    locale = body.get("locale", "zh-CN")
+    if locale not in ("zh-CN", "en"):
+        raise Rejected("Unsupported interface language.")
+    question = checked(body.get("question"), "en" if locale == "en" else "auto").strip()
     if not question or len(question) > 1000:
         raise Rejected("请输入 1–1000 字的问题")
     if mode in ("demo", "library"):
@@ -115,7 +148,7 @@ def events(body, workspace):
             raise Rejected("请重置对话")
         query = conversation.topic(question, previous)
         offset = offset + 1 if query == previous and question != query else 0
-        rows = conversation.retrieve(None if mode == "demo" else workspace, query, offset)
+        rows = conversation.retrieve(None if mode == "demo" else workspace, query, offset, locale=locale)
         yield dict(sources=rows, topic=query, offset=offset)
         return
     if mode != "local" or body.get("confirmed") is not True:
@@ -181,7 +214,7 @@ class Handler(serve.Handler):
         except (ValueError, RecursionError):
             return self._json({"error": "请求格式错误"}, 400)
         if not self.expensive_slots.acquire(blocking=False):
-            return self._json({"error": "正在处理其他请求，请稍后重试"}, 429)
+            return self._json({"error": localized(body, "正在处理其他请求，请稍后重试")}, 429)
         try:
             if self.path in ("/api/tools", "/api/roles", "/api/memory", "/api/classroom", "/api/media", "/api/life"):
                 try:
@@ -211,13 +244,13 @@ class Handler(serve.Handler):
                 for event in events(body, self.server.workspace):
                     self.emit(event)
             except Rejected as exc:
-                self.emit({"error": str(exc)})
+                self.emit({"error": localized(body, str(exc))})
             except (sqlite3.Error, CollectionError):
-                self.emit({"error": "书库不可用，请核对目录、入库与索引状态"})
+                self.emit({"error": localized(body, "书库不可用，请核对目录、入库与索引状态")})
             except (OSError, http.client.HTTPException):
-                self.emit({"error": "连接失败或超时，请检查本机服务与端口"})
+                self.emit({"error": localized(body, "连接失败或超时，请检查本机服务与端口")})
             except (ValueError, KeyError, TypeError, AttributeError, RecursionError, IndexError):
-                self.emit({"error": "请检查模型、端口、上下文长度和响应格式"})
+                self.emit({"error": localized(body, "请检查模型、端口、上下文长度和响应格式")})
             self.emit({"done": True})
         except (ConnectionError, TimeoutError):
             pass

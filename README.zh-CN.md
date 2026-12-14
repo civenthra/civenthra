@@ -15,13 +15,38 @@
 
 **项目联系邮箱** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v2.0.0-rc.2 英文预览与正式版验收
+
+网页默认中文。右上角选择 **English (preview)**，点击 **Explore social norms** 后按回车，再输入 Another example 追问。浏览器会记住语言偏好。切换语言保留引文原文，本机模型发送前仍需确认。工具、研读、课堂、图谱和生活日志仍用中文。
+
+安装后依次执行下列命令。关闭网页服务后再运行基准测试，填表后运行最后一条。
+
+```powershell
+python -m civenthra.webchat
+python -m civenthra.benchmark
+python -m civenthra.acceptance template trial-zh.csv --locale zh-CN
+python -m civenthra.acceptance check trial-zh.csv --locale zh-CN
+```
+
+匿名试用表每人一行，五人须覆盖 `beginner`、`teacher`、`curator` 三种角色。十项任务逐项填写 `independent`（独立）、`assisted`（协助）或 `failed`（失败），空白为缺测。每项至少四人独立完成。英文试用请将两条命令的文件名改为 `trial-en.csv`，语言改为 `en`，单独统计。请勿上传填好的表格。
+
+Windows AMD64、24 个逻辑处理器、Python 3.12.7、SQLite 3.45.3 单机实测如下。每档各执行 80 次中英文查询，全部命中预期。合成短章节仅用于本地索引和检索，不能推算整书采集或翻译速度。
+
+| 合成记录 | 建库秒数 | 检索 P95 毫秒 | 数据库字节 |
+|---:|---:|---:|---:|
+| 1,000 | 0.0284 | 0.1527 | 888832 |
+| 10,000 | 0.3006 | 0.8778 | 7991296 |
+| 100,000 | 3.9183 | 8.1126 | 82403328 |
+
+正式版仍需中文真人试用、干净机器物理断网安装与连续 72 小时系统外联审计、硬件需求和恢复记录。下节安装步骤也适用于 RC2，请使用同版本工具及安装包。
+
 ## v2.0.0-rc.1 中文工作台候选版
 
 本版在一个网页里提供书库查证、协作研读、互动课堂、知识图谱和生活记录。**尚未通过整机物理断网 72 小时及真实用户验收**。请用独立工作区试用，保留旧程序和数据。日常清单仅用于记录，不承担医疗、救援或生命保障决策。
 
 ### 安装与首次使用
 
-准备 Python 3.11–3.13、现代浏览器和可写的本地磁盘。基础演示无需模型、显卡或密钥。实际内存、磁盘与显存需求随书库、模型和媒体变化，尚无经过规模测试的硬件下限。使用可信的候选版源码，在根目录执行下列 PowerShell 命令。也可按下文离线介质流程使用候选版工具与 `civenthra_local-2.0.0rc1-py3-none-any.whl`。
+准备 Python 3.11–3.13、现代浏览器和可写的本地磁盘。基础演示无需模型、显卡或密钥。实际内存、磁盘与显存需求随书库、模型和媒体变化，尚无经过规模测试的硬件下限。使用可信的候选版源码，在根目录执行下列 PowerShell 命令。也可按下文离线介质流程使用候选版工具与 `civenthra_local-2.0.0rc2-py3-none-any.whl`。
 
 ```powershell
 python -m civenthra.drill check
