@@ -137,12 +137,16 @@ xiaoya_tts.py
 civenthra/lesson.py
 civenthra/studio.py
 civenthra/drill.py
+civenthra/benchmark.py
+civenthra/acceptance.py
 civenthra/life.py
 civenthra/recovery.py
 civenthra/offline_kit.py
 tests/test_lesson.py
 tests/test_studio.py
 tests/test_drill.py
+tests/test_benchmark.py
+tests/test_acceptance.py
 tests/test_life.py
 tests/test_recovery.py
 tests/test_offline_kit.py
@@ -178,6 +182,7 @@ civenthra/roles.py
 civenthra/study_tools.py
 civenthra/webchat.py
 frontend/app.tsx
+frontend/i18n.ts
 frontend/build.cjs
 frontend/package-lock.json
 frontend/package.json

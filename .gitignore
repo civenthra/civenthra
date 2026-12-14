@@ -160,6 +160,8 @@ Desktop.ini
 !/tests/test_lesson.py
 !/tests/test_studio.py
 !/tests/test_drill.py
+!/tests/test_benchmark.py
+!/tests/test_acceptance.py
 !/tests/test_life.py
 !/tests/test_recovery.py
 !/tests/test_offline_kit.py
@@ -183,3 +185,4 @@ node_modules/
 !/tests/test_roles.py
 !/tests/test_study_tools.py
 !/tests/test_webchat.py
+trial-*.csv

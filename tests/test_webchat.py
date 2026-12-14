@@ -271,3 +271,34 @@ def test_private_life_data_stays_out_of_chat(serve, monkeypatch, tmp_path):
     serve("/api/chat", dict(mode="local", question="排队", confirmed=True), **headers)
     assert len(calls) == 1 and body["note"] not in calls[0]
     assert not json.loads(serve("/api/memory", {"op": "list"}, **headers)[2])["items"]
+
+
+def test_english_preview(serve):
+    headers = token(serve)
+    body = dict(mode="demo", locale="en", question="Why is queuing a social norm?")
+
+    def ask():
+        status, _, raw = serve("/api/chat", body, **headers)
+        assert status == 200
+        return json.loads(raw.splitlines()[0])
+
+    first = ask()
+    assert "A queue" in first["sources"][0][1]
+    body.update(topic=first["topic"], question="Another example")
+    assert "clinic" in ask()["sources"][0][1]
+    body.update(question="What happens when someone cuts in line?")
+    assert "bus stop" in ask()["sources"][0][1]
+    body.update(locale="unsupported")
+    assert json.loads(serve("/api/chat", body, **headers)[2].splitlines()[0])["error"] == (
+        "Unsupported interface language."
+    )
+
+
+@pytest.mark.parametrize("locale", ["zh-CN", "en"])
+def test_preserve_bilingual_source(monkeypatch, tmp_path, locale):
+    hit = dict(item=1, title="书", section=1, heading="Chapter", quote="原文 Solar")
+    monkeypatch.setattr(webchat.conversation.assistant, "books", lambda *_: [hit])
+    body = dict(mode="library", question="Solar", locale=locale)
+    result = next(webchat.events(body, tmp_path))
+    assert result["sources"][0][1] == hit["quote"]
+    assert "书" in result["sources"][0][0]

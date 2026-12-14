@@ -17,6 +17,23 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v2.0.0-rc.2 · English preview
+
+Start the web app and select **English (preview)** at the top right. Try **Explore social norms**, press Enter, then ask “Another example”. The selector remembers your choice in this browser. Chinese remains the default. Library excerpts keep their original language. Local model prompts require confirmation. Advanced panels still use Chinese.
+
+Run these commands from the installed environment, closing the server before continuing.
+
+```powershell
+python -m civenthra.webchat
+python -m civenthra.benchmark
+python -m civenthra.acceptance template trial-zh.csv --locale zh-CN
+python -m civenthra.acceptance check trial-zh.csv --locale zh-CN
+```
+
+For a separate English trial, use `trial-en.csv` and `--locale en` in both commands. Keep results private. Use one anonymous row per person and cover all three roles (`beginner`, `teacher`, `curator`). Record `independent`, `assisted` or `failed` for each task. Blank cells count as missing. Five participants and four independent completions per task across all ten tasks are required.
+
+On one Windows AMD64 machine (24 logical CPUs, Python 3.12.7, SQLite 3.45.3), indexing 100,000 synthetic short sections took 3.92 s and search p95 was 8.11 ms. This measures local indexing and search only. Stable release still requires Chinese user trials, a 72-hour physically disconnected clean installation with network audit, and hardware and recovery evidence.
+
 ## v2.0.0-rc.1 Chinese workbench release candidate
 
 Run `python -m civenthra.webchat --workspace study-20` from trusted candidate sources with Python 3.11–3.13. **生活记录** adds private text journals, inventory by name and unit, and dated checklists. The web interface does not submit these records to models. Use a separate protected workspace. The plaintext database is `.private/workspace.sqlite3`.

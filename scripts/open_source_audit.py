@@ -13,7 +13,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_MANIFEST = "release-manifest.txt"
 MAX_PUBLIC_BYTES = 5 * 1024 * 1024
-TEXT_SUFFIXES = {".tsx", ".js", ".bat", ".cff", ".cjs", ".cmd", ".css", ".html", ".ini", ".js", ".json",
+TEXT_SUFFIXES = {".tsx", ".ts", ".bat", ".cff", ".cjs", ".cmd", ".css", ".html", ".ini", ".js", ".json",
                  ".lock", ".md", ".ps1", ".py", ".toml", ".txt", ".yaml", ".yml"}
 TEXT_NAMES = {".gitattributes", ".gitignore", "CODEOWNERS", "LICENSE"}
 DETECTOR_FILES = {"scripts/open_source_audit.py", "scripts/audit_archive.py"}
