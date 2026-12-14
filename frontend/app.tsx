@@ -178,9 +178,57 @@ type Revision=Record<keyof typeof lessonFields,string>
 type Course=Revision&{title:string,label:string,fingerprint:string,outline:string[],completed:number[],version:number,
  exercises:(Evidence&{prompt:string,answer:string})[]}
 
+type Segment={zh:string,scene:string,quote:string}
+type MediaPlan={title:string,segments:Segment[],mp4:boolean}
+const mediaLabels={h3:'本机 H3 场景',avatar:'预录数字人',narration:'预录旁白',mp4:'同时生成 MP4'}
+type MediaOptions=Record<keyof typeof mediaLabels,boolean>
+
+function MediaEditor({plan,back,top,save}:{plan:MediaPlan,back:()=>void,top:()=>void,
+ save:(segments:Segment[],options:MediaOptions)=>void}){
+ const [segments,setSegments]=useState(plan.segments),[selected,select]=useState(0)
+ const [options,setOptions]=useState<MediaOptions>({h3:false,avatar:false,narration:false,mp4:false})
+ const [review,setReview]=useState(false)
+ const current=segments[selected]
+ const keys=(Object.keys(mediaLabels) as (keyof MediaOptions)[]).filter(k=>k!=='mp4'||plan.mp4)
+ const invalid=segments.findIndex(s=>!s.zh.trim()||!s.scene.trim()||/[\r\n]/.test(s.zh+s.scene))
+ function update(field:'zh'|'scene',value:string){
+  setSegments(segments.map((s,i)=>selected===i?{...s,[field]:value}:s))
+ }
+ function time(i:number){return i===6?'01:00':'00:'+i+'0'}
+ return <div className="media-editor">
+ <div className="graph-bar"><button onClick={back}>返回课堂</button><div className="spacer"/><small>6 段 · 60 秒</small></div>
+ <h2>{plan.title}</h2>
+ {review?<><h3>核对导出内容</h3>
+ {segments.map((s,i)=><div className="media-cut" key={i}>
+ <strong>{time(i)}</strong><div>{s.zh}<p>{s.scene}</p><details><summary>原文依据</summary>{s.quote}</details></div>
+ </div>)}
+ <h3>本机导出</h3>
+ <div>{['图文课件','字幕',...keys.filter(k=>options[k]).map(k=>mediaLabels[k])].join(' · ')}</div>
+ <p>保存到工作区 lessons/ 下的新文件夹，打开 index.html 播放。{options.mp4&&!options.narration&&'未选旁白，MP4 将为静音。'}请确认已复核六段内容并获授权。仅限本机教学，禁止再分发。已导出的副本无法自动撤回。关闭页面不会中止已确认的导出。</p>
+ <div className="graph-bar"><button onClick={()=>{setReview(false);top()}}>返回修改</button><div className="spacer"/>
+ <button className="new" onClick={()=>save(segments,options)}>确认导出</button></div></>:
+ <><div className="media-track" role="group" aria-label="选择课件段落">
+ {segments.map((_,i)=><button key={i} aria-label={'第 '+(i+1)+' 段'} aria-pressed={selected===i} className={selected===i?'active':''} onClick={()=>select(i)}>{i+1}</button>)}</div>
+ <div className="media-preview"><small>{time(selected)} – {time(selected+1)} · 字幕预览</small>
+ <div>{current.zh||'请输入讲稿'}</div></div>
+ <label>中文讲稿 <small>{current.zh.length} / 42</small>
+ <textarea aria-label="中文讲稿" rows={2} maxLength={42} value={current.zh} onChange={e=>update('zh',e.target.value)}/></label>
+ <label>场景描述<textarea aria-label="场景描述" rows={2} maxLength={300} value={current.scene} onChange={e=>update('scene',e.target.value)}/></label>
+ <blockquote>{current.quote}<cite>第 {selected+1} 段 · 原文依据</cite></blockquote>
+ <h3>可选素材与格式</h3>
+ <div className="media-options">{keys.map(k=><label key={k}><input type="checkbox" checked={options[k]} onChange={e=>setOptions({...options,[k]:e.target.checked})}/>{mediaLabels[k]}</label>)}</div>
+ <p>默认导出图文课件和字幕。修改只用于本次导出。{!plan.mp4&&'当前环境无法生成 MP4。'}</p>
+ {options.h3&&<p>将六段场景描述交给本机 H3 生成画面，可能耗时较长。</p>}
+ {(options.avatar||options.narration)&&<p>仅使用工作区 .private/ 下已授权的 {[options.avatar&&'avatar.mp4',options.narration&&'narration.wav'].filter(Boolean).join(' 和 ')}，请先核对内容与时长。</p>}
+ {invalid>=0&&<p className="error" role="alert">请检查第 {invalid+1} 段，讲稿和场景均需填写单行文字。</p>}
+ <button className="new" disabled={invalid>=0} onClick={()=>{setReview(true);top()}}>核对导出<Icon name="arrow"/></button></>}
+ </div>
+}
+
 function Classroom({close}:{close:()=>void}){
  const [course,setCourse]=useState<Course|null>(null),[draft,edit]=useState<Revision|null>(null)
  const [book,setBook]=useState(''),[chapter,setChapter]=useState('1')
+ const [plan,setPlan]=useState<MediaPlan|null>(null)
  const [source,setSource]=useState({item:0,section:1})
  const [query,ask]=useState(''),[match,found]=useState<Evidence|null>(null)
  const [index,select]=useState(0),[answer,fill]=useState(''),[correct,mark]=useState<boolean|null>(null)
@@ -191,17 +239,20 @@ function Classroom({close}:{close:()=>void}){
  function evidence(e:Evidence){
   return <blockquote>{e.quote}<cite>{course?.label} · 第 {e.offset+1} 字起</cite></blockquote>
  }
- async function request(op:'open'|'ask'|'edit'|'answer'|'reset',origin=source){
+ async function request(op:'open'|'ask'|'edit'|'answer'|'reset'|'preview'|'export',origin=source,media?:MediaOptions&{segments:Segment[]}){
   if(busy)return
   fail('');notify('');setBusy(true)
   const ref={...origin,fingerprint:course?.fingerprint}
-  const body=op==='open'?{op,...origin}:op==='ask'?{op,...ref,query:query.trim()}:
-   {op,...ref,version:course?.version,confirmed:true,...(op==='edit'?draft:op==='answer'?{index,answer:answer.trim()}:{})}
+  const revision={op,...ref,version:course?.version}
+  const body=op==='open'?{op,...origin}:op==='ask'?{op,...ref,query:query.trim()}:op==='preview'?revision:
+   {...revision,confirmed:true,...(op==='edit'?draft:op==='answer'?{index,answer:answer.trim()}:op==='export'?media:{})}
   try{
-   const res=await fetch('/api/classroom',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',
+   const res=await fetch(op==='preview'||op==='export'?'/api/media':'/api/classroom',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',
     'X-Civenthra-Token':document.querySelector<HTMLMetaElement>('meta[name="token"]')!.content},body:JSON.stringify(body)})
    const data=await res.json()
    if(!res.ok)throw Error(data.error||'请重新打开章节核对进度。')
+   if(op==='preview'){top();setPlan(data);return}
+   if(op==='export'){top();setPlan(null);notify(data.summary);return}
    if(op==='ask'){found(data);return}
    setCourse(data)
    if(op==='answer'){mark(data.correct);return}
@@ -219,10 +270,11 @@ function Classroom({close}:{close:()=>void}){
  const exercise=course?.exercises[index]
  return <section className="panel knowledge classroom" ref={panel} aria-label="互动课堂">
  <header><Icon name="school"/><strong>互动课堂</strong><div className="spacer"/>
- <span>{course?'已完成 '+course.completed.length+' / '+course.exercises.length:'本机离线'}</span>
+ <span>{plan?'一分钟课件':course?'已完成 '+course.completed.length+' / '+course.exercises.length:'本机离线'}</span>
  <button aria-label="关闭" onClick={close}><Icon name="close"/></button></header>
  {error&&<p className="error" role="alert">{error}</p>}
  {message&&<div role="status">{message}</div>}
+ {busy&&plan&&<div role="status">正在导出课件，请稍候…</div>}
  <fieldset disabled={busy}>
  {!course?<><div className="class-start">
  <Icon name="school"/><h2>为什么我们会排队？</h2>
@@ -234,7 +286,9 @@ function Classroom({close}:{close:()=>void}){
  <p>填写已入库并建立索引的书号和章节号。再次打开同一章即可续学。</p>
  <div className="class-row"><label>书号<input type="number" min="1" required placeholder="例如 12" value={book} onChange={e=>setBook(e.target.value)}/></label>
  <label>章节号<input type="number" min="1" required value={chapter} onChange={e=>setChapter(e.target.value)}/></label></div>
- <button className="new" type="submit">打开章节</button></form></>:draft?
+ <button className="new" type="submit">打开章节</button></form></>:plan?
+ <MediaEditor plan={plan} back={()=>{setPlan(null);top()}} top={top}
+ save={(segments,options)=>{top();void request('export',source,{segments,...options})}}/>:draft?
  <form onSubmit={e=>{e.preventDefault();void request('edit')}}>
  <h2>编辑课程</h2>
  {(Object.keys(lessonFields) as (keyof Revision)[]).map(k=><label key={k}>{lessonFields[k]}
@@ -244,7 +298,8 @@ function Classroom({close}:{close:()=>void}){
  <div className="graph-bar"><button type="button" onClick={()=>{edit(null);top()}}>取消</button>
  <button type="submit" className="new">确认保存</button></div></form>:
  <><div className="graph-bar"><button onClick={()=>{setCourse(null);top()}}>切换章节</button><div className="spacer"/>
- <button onClick={()=>{const {goal,question,explanation,review}=course;edit({goal,question,explanation,review});top()}}><Icon name="pen"/>编辑课程</button></div>
+ <button onClick={()=>{const {goal,question,explanation,review}=course;edit({goal,question,explanation,review});top()}}><Icon name="pen"/>编辑课程</button>
+ <button className="active" onClick={()=>void request('preview')}>一分钟课件</button></div>
  <h2>{course.title}</h2><p>{course.label}</p>
  <h3>学习目标</h3><div>{course.goal}</div>
  <details><summary>课程大纲</summary><ol>{course.outline.map((s,i)=><li key={i}>{s}</li>)}</ol></details>
@@ -438,7 +493,7 @@ function App(){
  <button onClick={()=>reset(h)}>{h.title}</button><button title="删除" onClick={()=>{if(confirm('从浏览器删除这组问题？')&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
  {!history.length&&<p>关闭标签页后清除</p>}</div>
  <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>模型设置</button>
- <div className="foot">CIVENTHRA <span>v1.7.0</span></div></aside></>}
+ <div className="foot">CIVENTHRA <span>v1.8.0</span></div></aside></>}
  <main>
  <header>{!side&&<button title="打开侧栏" onClick={()=>setSide(true)}><Icon name="side"/></button>}
  <strong>{home?'新对话':turns[0].q}</strong><div className="spacer"/>

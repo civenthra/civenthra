@@ -2,6 +2,7 @@
 import io
 import json
 import sqlite3
+from types import SimpleNamespace
 from contextlib import closing
 
 import pytest
@@ -102,10 +103,14 @@ def test_failed_media(draft, tmp_path, monkeypatch):
 
 def test_video_export(tmp_path, monkeypatch):
     video = lesson.lesson_video
-    monkeypatch.setattr(video.shutil, "which", lambda name: "ffmpeg")
+    monkeypatch.setattr(video.shutil, "which", lambda name: name)
     seen = []
 
-    def encode(cmd, cwd, check, timeout):
+    def encode(cmd, cwd, check, timeout, **kwargs):
+        if cmd[0] == "ffprobe":
+            assert cmd[-1] == "lesson.mp4" and kwargs["capture_output"]
+            return SimpleNamespace(stdout=json.dumps({"streams": [
+                dict(codec_type="video", start_time="0", duration="60")]}))
         assert check and timeout and "overlay.ass" in cmd[cmd.index("-filter_complex")+1]
         assert (cwd / "overlay.ass").read_text(encoding="utf8").count("Dialogue:") == 30
         seen.append(cmd)

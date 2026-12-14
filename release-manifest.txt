@@ -135,7 +135,9 @@ voicebox.py
 xiaoya_tts.py
 启动语音服务.bat
 civenthra/lesson.py
+civenthra/studio.py
 tests/test_lesson.py
+tests/test_studio.py
 civenthra/lesson_player.py
 tests/test_lesson_player.py
 civenthra/lesson_media.py

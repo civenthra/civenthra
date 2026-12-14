@@ -144,26 +144,39 @@ def run(args):
             raise ValueError("source changed since drafting")
         data["source"] = source
     validate(data, body)
+    if args.action != "draft":
+        options = dict(h3=args.h3, avatar=args.avatar, narration=args.narration) if args.action == "build" else {}
+        return publish(data, dest, args.mp4, options)
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         folder = Path(tmp) / "lesson"
         folder.mkdir()
         write(folder, ".gitignore", "*\n")
-        if args.action == "draft":
-            write(folder, "draft.json", json.dumps(data, ensure_ascii=False, indent=2))
-        else:
-            captions = []
-            for i, part in enumerate(data["segments"]):
-                start, end = i * 10, (i + 1) * 10
-                part.update(start=start, end=end)
-                captions.append(f"{i+1}\n{stamp(start)} --> {stamp(end)}\n{part['zh']}\n{part['en']}\n\n")
-            if args.action == "build":
-                lesson_media.prepare(data, folder, h3=args.h3, avatar=args.avatar, narration=args.narration)
-            write(folder, "lesson.json", json.dumps(data, ensure_ascii=False, indent=2))
-            write(folder, "captions.srt", "".join(captions))
-            write(folder, "index.html", lesson_player.render(data))
-            if args.mp4:
-                lesson_video.export(data, folder)
+        write(folder, "draft.json", json.dumps(data, ensure_ascii=False, indent=2))
+        folder.rename(dest)
+
+
+def publish(data, dest, mp4, options, recheck=None):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        folder = Path(tmp) / "lesson"
+        folder.mkdir()
+        write(folder, ".gitignore", "*\n")
+        captions = []
+        for i, part in enumerate(data["segments"]):
+            start, end = i * 10, (i + 1) * 10
+            part.update(start=start, end=end)
+            text = "\n".join(filter(None, (part["zh"], part["en"])))
+            captions.append(f"{i+1}\n{stamp(start)} --> {stamp(end)}\n{text}\n\n")
+        lesson_media.prepare(data, folder, **options)
+        write(folder, "lesson.json", json.dumps(data, ensure_ascii=False, indent=2))
+        write(folder, "captions.srt", "".join(captions))
+        write(folder, "index.html", lesson_player.render(data))
+        if mp4:
+            lesson_video.export(data, folder)
+        if recheck:
+            recheck()
+        lesson_media.revalidate(data, folder)
         folder.rename(dest)
 
 
