@@ -186,3 +186,5 @@ node_modules/
 !/tests/test_study_tools.py
 !/tests/test_webchat.py
 trial-*.csv
+!/scripts/benchmark_sample.py
+!/tests/test_benchmark_sample.py
