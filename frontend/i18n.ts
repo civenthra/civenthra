@@ -151,7 +151,7 @@ const en:typeof zh={
  readTitle:'Which passage should we read?',
  welcome:'What would you like to explore?',
  readHint:'Choose roles and review the passage before confirming each step.',
- toolsHint:'Search your local library. Other tool commands are in Chinese.',
+ toolsHint:'Search, translate into Simplified Chinese or export. Review each action first.',
  demoHint:'Explore a sample passage offline.',
  libraryHint:'Search your library and check each passage against its source.',
  localHint:'Connect to a local model and review each message before sending.',

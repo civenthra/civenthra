@@ -67,3 +67,39 @@ def test_changed_after_preview(catalog, tmp_path, mutation):
     with pytest.raises(StudyError):
         execute(task, tmp_path)
     assert not (tmp_path / "exports").exists()
+
+
+def test_english_commands(catalog, tmp_path, monkeypatch):
+    calls = []
+
+    def fake(body, **options):
+        assert options == dict(model="local", port=8080, target="zh-CN")
+        calls.append(body)
+        return "译稿"
+
+    monkeypatch.setattr(translate, "translate_chapter", fake)
+    task = plan("Translate #1", tmp_path)
+    assert task["locale"] == "en" and "translation rights" in task["summary"]
+    assert "127.0.0.1:8080" in task["summary"] and "Simplified Chinese" in task["summary"]
+    assert not calls
+    with pytest.raises(StudyError, match="Incomplete"):
+        plan("Export translation #1", tmp_path)
+    assert "Export translation #1" in execute(task, tmp_path)["summary"]
+    assert len(calls) == 2
+    for command, zh in [("Export original", "导出原文"), ("Export translation", "导出译文")]:
+        preview = plan(f"{command} #1", tmp_path)
+        assert preview["fingerprint"] == plan(f"{zh} #1", tmp_path)["fingerprint"]
+        assert "exports/" in preview["summary"]
+        assert "Exported 2 chapters" in execute(preview, tmp_path)["summary"]
+    assert len(list((tmp_path / "exports").iterdir())) == 2
+
+
+def test_english_commands_stay_bounded(catalog, tmp_path):
+    for command in ("Translate #1 http://example.org", "Export original #1 ../private", "Translate #0"):
+        assert plan(command, tmp_path) is None
+    task = plan("EXPORT ORIGINAL #1", tmp_path)
+    with closing(bulk.connect(tmp_path)) as db, db:
+        db.execute("UPDATE chapter_text SET body='replacement'")
+    with pytest.raises(StudyError, match="Library changed"):
+        execute(task, tmp_path)
+    assert not (tmp_path / "exports").exists()

@@ -7,9 +7,9 @@ from civenthra import progress, studio
 from test_library import catalog  # noqa: F401
 
 
-def plan(root, item=0):
-    c = progress.request(root, dict(op="open", item=item, section=1))
-    base = dict(item=item, section=1, version=c["version"], fingerprint=c["fingerprint"])
+def plan(root, item=0, section=1):
+    c = progress.request(root, dict(op="open", item=item, section=section))
+    base = dict(item=item, section=section, version=c["version"], fingerprint=c["fingerprint"])
     preview = studio.request(root, dict(base, op="preview"))
     return dict(base, op="export", segments=preview["segments"], confirmed=True,
                 avatar=False, narration=False, h3=False, mp4=False)
@@ -49,3 +49,12 @@ def test_no_partial_package(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         studio.request(tmp_path, body)
     assert not list((tmp_path / "lessons").iterdir())
+
+
+def test_english_sample_media(tmp_path):
+    body = plan(tmp_path, section=2)
+    assert "clinic" in body["segments"][4]["quote"]
+    studio.request(tmp_path, body)
+    folder, = (tmp_path / "lessons").iterdir()
+    captions = (folder / "captions.srt").read_text("utf8")
+    assert all(s["quote"] in captions and s["zh"] in captions for s in body["segments"])

@@ -5,6 +5,10 @@ Versioning after the first public release.
 
 ## [Unreleased]
 
+## [2.0.0-rc.4] - 2026-12-19
+
+- Add an English sample classroom and study commands. Prefer phrase matches for strict search.
+
 ## [2.0.0-rc.3] - 2026-12-14
 
 - Extend English workspace controls, local role prompts and read-only library search.

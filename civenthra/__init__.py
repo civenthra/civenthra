@@ -15,4 +15,4 @@
   · 核心检索仅用 Python 标准库；本地推理另需 llama.cpp 可执行文件。
 """
 
-__version__ = "2.0.0rc3"
+__version__ = "2.0.0rc4"
