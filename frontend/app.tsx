@@ -322,8 +322,8 @@ function Classroom({close,locale}:{locale:Locale,close:()=>void}){
  <fieldset disabled={busy}>
  {!course?<><div className="class-start">
  <Icon name="school"/><h2>{en?'Why do we queue?':'为什么我们会排队？'}</h2>
- <p>{en?'Explore social norms with a Chinese sample, then fill in gaps using the original text.':'从日常观察读懂社会规范，再用原文填空检验理解。'}</p>
- <button className="new" onClick={()=>void request('open',{item:0,section:1})}>{en?'Start sample lesson':'开始示例课'}<Icon name="arrow"/></button>
+ <p>{en?'Explore social norms with an English sample, then fill in gaps using the original text.':'从日常观察读懂社会规范，再用原文填空检验理解。'}</p>
+ <button className="new" onClick={()=>void request('open',{item:0,section:en?2:1})}>{en?'Start sample lesson':'开始示例课'}<Icon name="arrow"/></button>
  </div>
  <form onSubmit={e=>{e.preventDefault();void request('open',{item:Number(book),section:Number(chapter)})}}>
  <h3>{en?'Study from my library':'从我的书库学习'}</h3>
@@ -641,7 +641,7 @@ function App(){
  <button onClick={()=>reset(h)}>{h.title}</button><button title={ui.delete} onClick={()=>{if(confirm(ui.deletePrompt)&&persist(history.filter(x=>x.id!==h.id))&&active===h.id)reset()}}><Icon name="trash"/></button></div>)}
  {!history.length&&<p>{ui.cleared}</p>}</div>
  <button className="nav" onClick={()=>{setPanel('settings');if(innerWidth<=820)setSide(false)}}><Icon name="tune"/>{ui.settings}</button>
- <div className="foot">CIVENTHRA <span>v2.0.0-rc.3</span></div></aside></>}
+ <div className="foot">CIVENTHRA <span>v2.0.0-rc.4</span></div></aside></>}
  <main>
  <header>{!side&&<button title={ui.openSidebar} onClick={()=>setSide(true)}><Icon name="side"/></button>}
  <strong>{home?ui.newTitle:turns[0].q}</strong><div className="spacer"/>
@@ -706,7 +706,7 @@ function App(){
  <div className="spacer"/><button className="send" disabled={pending||(busy?taskBusy:!q.trim())} aria-label={busy?(taskBusy?ui.processing:ui.stop):ui.send} onClick={busy?cancel:submit}><Icon name={busy?'stop':'up'}/></button>
  </div></div>
  {home&&mode==='roles'&&source==='demo'&&<div className="examples"><button onClick={()=>{setQ(translations['zh-CN'].social);input.current?.focus()}}>{translations['zh-CN'].social}<Icon name="arrow"/></button></div>}
- {home&&mode==='tools'&&<div className="examples">{(en?['Search library Moon','Search library optics']:['搜索书库 月球','翻译 #1','导出原文 #1','采集目录 光学']).map(v=><button key={v} onClick={()=>{setQ(v);input.current?.focus()}}>{v}<Icon name="arrow"/></button>)}</div>}
+ {home&&mode==='tools'&&<div className="examples">{(en?['Search library Moon','Translate #1','Export original #1','Export translation #1']:['搜索书库 月球','翻译 #1','导出原文 #1','采集目录 光学']).map(v=><button key={v} onClick={()=>{setQ(v);input.current?.focus()}}>{v}<Icon name="arrow"/></button>)}</div>}
  {home&&mode==='demo'&&<div className="examples">{[ui.socialLabel,ui.clinicLabel,ui.cuttingLabel].map((label,i)=><button key={i} onClick={()=>{setQ([ui.social,ui.clinic,ui.cutting][i]);input.current?.focus()}}>{label}<Icon name="arrow"/></button>)}</div>}
  </div>
  <footer>{mode==='roles'?ui.readPrivacy:mode==='tools'?ui.toolsPrivacy:mode==='local'?ui.localPrivacy:ui.privacy}　·　{ui.newline}</footer>

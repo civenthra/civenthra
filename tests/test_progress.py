@@ -37,3 +37,15 @@ def test_resume_edit_reset(tmp_path):
     assert call("reset", **dict(auth, version=current["version"])) == call("open") == lesson
     with pytest.raises(ValueError):
         call("edit", **auth, **edits)
+
+
+def test_english_progress_is_independent(tmp_path):
+    start = dict(op="open", item=0, section=2)
+    course = progress.request(tmp_path, start)
+    for index, exercise in enumerate(course["exercises"]):
+        course = progress.request(tmp_path, dict(start, op="answer", index=index, answer=exercise["answer"],
+                                                 version=course["version"], confirmed=True,
+                                                 fingerprint=course["fingerprint"]))
+        assert course["correct"]
+    assert progress.request(tmp_path, start)["completed"] == [0, 1, 2]
+    assert progress.request(tmp_path, dict(DEMO, op="open"))["completed"] == []

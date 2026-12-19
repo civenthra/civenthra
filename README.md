@@ -17,6 +17,14 @@ indexes, voices, portraits, account data, or generated media.
 
 **Project contact** · [fairlburnskunky@gmail.com](mailto:fairlburnskunky@gmail.com)
 
+## v2.0.0-rc.4 · English classroom
+
+Choose **English (preview) → Classroom → Start sample lesson**. Search for `clinic`, answer three questions, then reopen the lesson to resume. Chinese and English sample progress are separate. Media editing retains both languages.
+
+In Tools, try `Translate #1` (into Simplified Chinese), `Export original #1` or `Export translation #1`. Replace 1 with an admitted book ID and review the preview before confirming. Catalog commands remain in Chinese.
+
+Strict searches prefer consecutive terms before filling remaining slots with all-term matches. On 100 local TXT prefixes, top-five recovery improved from 98 to 100. P95 rose from 1.57 to 1.62 ms. This test measures known passages only. User trials and 72-hour physical isolation remain pending.
+
 ## v2.0.0-rc.3 · English workspace preview
 
 Choose **English (preview)** to use Classroom, the media editor, Graph, Journal, Supplies, the daily checklist and Group reading. Review each local role call separately. Try `Search library Moon` in Tools. The sample lesson, some errors and other tool commands remain in Chinese.

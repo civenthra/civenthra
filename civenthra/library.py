@@ -114,24 +114,45 @@ def citation(row):
             "target": row["target"], "model": row["model"]}
 
 
+def _ranked_rows(db, args, tokens, words, question):
+    sql = f"""SELECT c.*,b.digest,i.record FROM chapter_search
+            JOIN chapter_text c ON c.id=chapter_search.rowid JOIN books_indexed b ON b.item=c.item
+            JOIN items i ON i.id=c.item WHERE chapter_search MATCH ? AND {CURRENT}
+            AND (? IS NULL OR c.item=?) AND (?=0 OR c.target='')
+            ORDER BY rank LIMIT ?"""
+    scope = (args.item, args.item, int(question), args.limit)
+    # Keep repeated tokens in the phrase. Only fetch the broader AND matches
+    # if the phrase fails to fill the page. Both passes use the FTS rank index.
+    seen = set()
+    if not question and 2 <= len(tokens) <= 100:
+        phrase = '"' + " ".join(tokens) + '"'
+        for row in db.execute(sql, (phrase, *scope)):
+            seen.add(row["id"])
+            yield row
+        if len(seen) >= args.limit:
+            return
+    query = (" OR " if question else " AND ").join('"' + word + '"' for word in words)
+    for row in db.execute(sql, (query, *scope)):
+        if row["id"] not in seen:
+            yield row
+            seen.add(row["id"])
+            if len(seen) >= args.limit:
+                return
+
+
 def search(db, args, *, question=False):
     """Use strict full-text matching for searches and ranked terms for questions."""
-    words = list(dict.fromkeys(tokenize(args.query)))
+    tokens = tokenize(args.query)
+    words = list(dict.fromkeys(tokens))
     if not 1 <= len(words) <= 100:
         raise CollectionError("use 1 to 100 searchable terms")
     if question:
         ignored = set("what how when why who where which explain do does did is are in was the a an of to and for on".split())
         terms = [w for w in words if w not in ignored and not re.fullmatch(r"[\u3400-\u9fff]", w)]
         words = terms or words
-    query = (" OR " if question else " AND ").join('"' + word + '"' for word in words)
     hits = []
     labels = {}
-    for row in db.execute(f"""SELECT c.*,b.digest,i.record FROM chapter_search
-            JOIN chapter_text c ON c.id=chapter_search.rowid JOIN books_indexed b ON b.item=c.item
-            JOIN items i ON i.id=c.item WHERE chapter_search MATCH ? AND {CURRENT}
-            AND (? IS NULL OR c.item=?) AND (?=0 OR c.target='')
-            ORDER BY rank LIMIT ?""",
-                          (query, args.item, args.item, int(question), args.limit)):
+    for row in _ranked_rows(db, args, tokens, words, question):
         text = row["body"]
         pos = text.casefold().find(args.query.casefold())
         if pos < 0:

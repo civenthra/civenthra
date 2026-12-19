@@ -12,7 +12,7 @@ from .collect import CollectionError
 
 def _chapter(workspace, item, section):
     if (type(item) is not int or not 0 <= item < 2**63 or type(section) is not int
-            or not 1 <= section < 2**63 or (item == 0 and section != 1)):
+            or not 1 <= section < 2**63 or (item == 0 and section not in (1, 2))):
         raise ValueError("请核对书号和章节。")
     try:
         if item:
@@ -24,6 +24,10 @@ def _chapter(workspace, item, section):
         else:
             demo, body = lesson.demo()
             title, source = demo["subject"], demo["source"]
+            if section == 2:
+                title = demo["subject_en"]
+                body = "\n".join(part["en"] for part in demo["segments"])
+                source = dict(source, sha256=hashlib.sha256(body.encode()).hexdigest())
         lesson.check(title + "\n" + body)
         if not body.strip() or "\x00" in body:
             raise ValueError
@@ -72,6 +76,18 @@ def build(workspace: Path, item: int, section: int) -> dict:
                   fingerprint=fingerprint)
     if not item:
         lines = body.splitlines()
+        if section == 2:
+            return dict(course, label="Original example · Queue observations § 2",
+                        goal="Explain how a social norm keeps a queue in order even without a visible line.",
+                        outline=["Watch a newcomer", "Identify the shared expectation", "Compare a bus stop and a clinic"],
+                        explanation="A newcomer joins the back because people expect earlier arrivals to board first. "
+                                    "A reminder reinforces that expectation. At a clinic, numbered tickets let "
+                                    "people keep their place while sitting down.",
+                        question="How could you tell whether someone skipped a turn at the clinic?",
+                        review="Compare the two queues today. Tomorrow, observe who keeps a queue in order. "
+                               "Try the exercises again next week.",
+                        exercises=[_exercise(body, lines[i], word)
+                                   for i, word in ((1, "back"), (2, "social norm"), (4, "numbered tickets"))])
         return dict(course, goal="解释社会规范如何维持等候次序，举出一个没有实体队伍的例子。",
                     outline=["观察新来者", "理解共同期待", "比较车站与诊所"],
                     explanation="新来的人站到最后，是因为大家都期待先到者先上车。有人插队时，旁人的提醒会维护这种共同期待。在诊所，取号代替了站队，先后次序依然存在。",

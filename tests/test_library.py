@@ -1,4 +1,5 @@
 """Offline collection through admission, search, translation recovery and export."""
+from contextlib import closing
 import io
 import json
 
@@ -113,3 +114,16 @@ def test_conversation_uses_verified_original(catalog, tmp_path):
     next(tmp_path.rglob("book.txt")).write_bytes(b"changed")
     with pytest.raises(CollectionError):
         retrieve(tmp_path, "Lunar", 0)
+
+
+def test_search_prefers_contiguous_tokens_without_losing_other_matches(catalog, tmp_path):
+    with closing(bulk.connect(tmp_path)) as db, db:
+        library.add(db, 1, 3, "", "green star " * 12)
+        library.add(db, 1, 4, "", "green star green " + "space " * 120)
+        library.add(db, 1, 5, "", "green star")
+        library.add(db, 1, 6, "", "star green green " + "space " * 60)
+    query = "star green green"
+    assert catalog("search", query, "--limit", 1)["hits"][0]["section"] == 6
+    rows = catalog("search", query, "--item", 1)["hits"]
+    assert sorted(row["section"] for row in rows) == [3, 4, 5, 6]
+    assert catalog("search", query, "--item", 99)["hits"] == []

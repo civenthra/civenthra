@@ -18,10 +18,11 @@ def _course(workspace, body):
     return course
 
 
-def _preview(course, demo):
+def _preview(course, demo, english=False):
     if demo:
         data, _ = lesson.demo()
-        return [{k: p[k] for k in ("zh", "scene", "quote")} for p in data["segments"]]
+        return [dict(zh=p["zh"], scene=p["scene"], quote=p["en" if english else "quote"])
+                for p in data["segments"]]
     exercises = course["exercises"]
     rows = []
     for i, (field, scene) in enumerate((
@@ -44,7 +45,8 @@ def request(workspace, body):
                    or body["confirmed"] is not True or any(type(body[k]) is not bool for k in OPTIONS)):
         raise ValueError("请核对导出选项并确认。")
     course = _course(workspace, body)
-    rows = _preview(course, not body["item"])
+    english = body["item"] == 0 and body["section"] == 2
+    rows = _preview(course, not body["item"], english)
     available = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
     if not export:
         return dict(title=course["title"], segments=rows, mp4=available)
@@ -63,7 +65,7 @@ def request(workspace, body):
             lesson.line(part["scene"], 300)
         except ValueError:
             raise ValueError("请检查六段讲稿及场景的长度、换行和内容。") from None
-        segments.append(dict(part, en=""))
+        segments.append(dict(part, en=original["quote"] if english else ""))
     data = dict(subject=course["title"], subject_en="", segments=segments,
                 source=dict(title=course["title"], section=body["section"], item=body["item"],
                             fingerprint=course["fingerprint"], label=course["label"]))

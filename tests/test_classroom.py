@@ -53,7 +53,7 @@ def test_recheck_on_followup(catalog, tmp_path, mutation):
         classroom.followup(tmp_path, 1, 1, key, "Solar")
 
 
-@pytest.mark.parametrize("item,section", [(False, 1), (0, 2), (1, True), (1, -1), (2**80, 1), (1, 1)])
+@pytest.mark.parametrize("item,section", [(False, 1), (0, 3), (1, True), (1, -1), (2**80, 1), (1, 1)])
 def test_invalid_selection(tmp_path, item, section):
     with pytest.raises(ValueError):
         classroom.build(tmp_path, item, section)
@@ -72,3 +72,15 @@ def test_chinese_indexed_course(catalog, tmp_path):
     with closing(bulk.connect(tmp_path)) as db, db:
         db.execute("UPDATE chapter_text SET body=?", (text,))
     check_quotes(classroom.build(tmp_path, 1, 1), text)
+
+
+def test_english_sample(tmp_path):
+    course = classroom.build(tmp_path, 0, 2)
+    data, _ = lesson.demo()
+    body = "\n".join(part["en"] for part in data["segments"])
+    check_quotes(course, body)
+    assert course["title"] == data["subject_en"]
+    hit = classroom.followup(tmp_path, 0, 2, course["fingerprint"], "CLINIC")
+    assert "clinic" in hit["quote"] and body.startswith(hit["quote"], hit["offset"])
+    with pytest.raises(ValueError):
+        classroom.followup(tmp_path, 0, 1, course["fingerprint"], "排队")

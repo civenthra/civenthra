@@ -37,7 +37,7 @@ def read(db, key, count):
 def request(workspace, body):
     op, item, section = body.get("op"), body.get("item"), body.get("section")
     if (type(item) is not int or not 0 <= item < 2**53 or type(section) is not int
-            or not 1 <= section < 2**31 or (item == 0 and section != 1)):
+            or not 1 <= section < 2**31 or (item == 0 and section not in (1, 2))):
         raise ValueError(INVALID)
     if op == "ask" and set(body) == BASE | {"fingerprint", "query"}:
         return classroom.followup(workspace, item, section, body["fingerprint"], body["query"])
